@@ -9,7 +9,7 @@ import (
 
 func TestProgress(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		b, err := Progress(280, 0.8, "2:58", "−0:40", dark)
+		b, err := Progress(280, 0.8, 0.3, "2:58", "−0:40", dark)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -17,8 +17,8 @@ func TestProgress(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r := img.Bounds(); r.Dx() != 560 || r.Dy() != 48 {
-			t.Fatalf("bounds %v, want 560×48", r)
+		if r := img.Bounds(); r.Dx() != 560 || r.Dy() != 52 {
+			t.Fatalf("bounds %v, want 560×52", r)
 		}
 		if p := os.Getenv("MACUI_PREVIEW"); p != "" {
 			name := p + "/progress-light.png"

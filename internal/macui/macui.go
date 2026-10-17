@@ -61,10 +61,10 @@ static int isDark(void) {
 
 // renderProgress draws a capsule track filled to frac, with the elapsed time
 // under its left end and the remaining time under its right end, at 2x, and
-// returns it as PNG data.
-static CFDataRef renderProgress(double widthPt, double frac, const char *left, const char *right, int dark) {
+// returns it as PNG data. A hover in [0, 1] adds a knob there.
+static CFDataRef renderProgress(double widthPt, double frac, double hover, const char *left, const char *right, int dark) {
 	@autoreleasepool {
-		const CGFloat scale = 2, heightPt = 24, barH = 4;
+		const CGFloat scale = 2, heightPt = 26, barH = 4, knob = 10;
 		size_t w = (size_t)(widthPt * scale), h = (size_t)(heightPt * scale);
 		CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
 		CGContextRef ctx = CGBitmapContextCreate(NULL, w, h, 8, 0, cs, kCGImageAlphaPremultipliedLast);
@@ -75,7 +75,7 @@ static CFDataRef renderProgress(double widthPt, double frac, const char *left, c
 		CGContextScaleCTM(ctx, scale, scale);
 
 		CGFloat ink = dark ? 1 : 0;
-		CGRect track = CGRectMake(0.5, heightPt - barH - 1, widthPt - 1, barH);
+		CGRect track = CGRectMake(0.5, heightPt - knob / 2 - barH / 2 - 0.5, widthPt - 1, barH);
 		CGPathRef capsule = CGPathCreateWithRoundedRect(track, barH / 2, barH / 2, NULL);
 		CGContextAddPath(ctx, capsule);
 		CGContextSetRGBFillColor(ctx, ink, ink, ink, dark ? 0.18 : 0.12);
@@ -89,6 +89,13 @@ static CFDataRef renderProgress(double widthPt, double frac, const char *left, c
 			CGContextRestoreGState(ctx);
 		}
 		CGPathRelease(capsule);
+		if (hover >= 0) {
+			// Kept whole at the ends rather than centred on them.
+			CGFloat x = MIN(MAX(track.origin.x + track.size.width * hover, knob / 2), widthPt - knob / 2);
+			CGFloat y = CGRectGetMidY(track);
+			CGContextSetRGBFillColor(ctx, ink, ink, ink, dark ? 0.95 : 0.75);
+			CGContextFillEllipseInRect(ctx, CGRectMake(x - knob / 2, y - knob / 2, knob, knob));
+		}
 
 		NSGraphicsContext *g = [NSGraphicsContext graphicsContextWithCGContext:ctx flipped:NO];
 		[NSGraphicsContext saveGraphicsState];
@@ -145,8 +152,9 @@ func Symbol(name, symbol string, points float64, bold bool) bool {
 func Dark() bool { return C.isDark() != 0 }
 
 // Progress renders a progress bar width points wide, filled to frac, with the
-// left and right labels under its ends, as PNG data.
-func Progress(width int, frac float64, left, right string, dark bool) ([]byte, error) {
+// left and right labels under its ends, as PNG data. A hover in [0, 1] draws
+// a knob there; pass a negative one for none.
+func Progress(width int, frac, hover float64, left, right string, dark bool) ([]byte, error) {
 	cl, cr := C.CString(left), C.CString(right)
 	defer C.free(unsafe.Pointer(cl))
 	defer C.free(unsafe.Pointer(cr))
@@ -154,7 +162,10 @@ func Progress(width int, frac float64, left, right string, dark bool) ([]byte, e
 	if dark {
 		d = 1
 	}
-	data := C.renderProgress(C.double(width), C.double(min(1, max(0, frac))), cl, cr, d)
+	if hover >= 0 {
+		hover = min(1, hover)
+	}
+	data := C.renderProgress(C.double(width), C.double(min(1, max(0, frac))), C.double(hover), cl, cr, d)
 	if data == 0 {
 		return nil, errors.New("macui: cannot render the progress bar")
 	}

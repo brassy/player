@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"time"
 
 	"github.com/caseymrm/menuet/v2"
 
@@ -99,15 +100,31 @@ func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
 	if now.Duration > 0 {
 		pos := now.Position()
 		left := now.Duration - pos
-		png, err := macui.Progress(artSize, float64(pos)/float64(now.Duration), clock(pos), "−"+clock(left), macui.Dark())
+		frac, dark := float64(pos)/float64(now.Duration), macui.Dark()
+		png, err := macui.Progress(artSize, frac, -1, clock(pos), "−"+clock(left), dark)
 		if err == nil {
 			bar := menuet.Image{Data: png, MaxWidth: artSize}
 			// A seek in Ogg starts the stream without its headers, which the
 			// decoder cannot play from.
 			if st.Output.Codec != "Vorbis" {
-				d := now.Duration.Seconds()
+				d := now.Duration
 				bar.ClickedAt = func(x, _ float64) {
-					u.command("time", strconv.FormatFloat(x*d, 'f', 1, 64))
+					u.command("time", strconv.FormatFloat(x*d.Seconds(), 'f', 1, 64))
+				}
+				// While the pointer is on the bar, a knob and the times show
+				// where a click would go. The labels change once a second.
+				last := time.Duration(-1)
+				bar.Hovered = func(x, _ float64) []byte {
+					at := time.Duration(x * float64(d)).Truncate(time.Second)
+					if at == last {
+						return nil
+					}
+					png, err := macui.Progress(artSize, frac, float64(at)/float64(d), clock(at), "−"+clock(d-at), dark)
+					if err != nil {
+						return nil
+					}
+					last = at
+					return png
 				}
 			}
 			items = append(items, bar)

@@ -33,7 +33,8 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
 - Menu bar app with cover art (cached in `~/Library/Caches/music-client/artwork`), title,
   artist and album, a progress bar with elapsed and remaining time, a quality line, transport
   and volume controls, a server picker and a player name.
-- Click the progress bar to seek (not in Ogg Vorbis).
+- Click the progress bar to seek, with a knob and the times previewing the spot under the pointer
+  (not in Ogg Vorbis).
 - `-server` and `-name` flags, saved as preferences.
 
 [Unreleased]: https://github.com/tallica/music-client/commits/master
