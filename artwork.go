@@ -121,10 +121,11 @@ func (a *artCache) fetch(src, path string) error {
 // Placeholder returns the path of the picture shown when a track has no cover:
 // a record, drawn once.
 func (a *artCache) Placeholder() string {
-	path := filepath.Join(a.dir, "placeholder-v1.png")
+	path := filepath.Join(a.dir, "placeholder-v2.png")
 	if _, err := os.Stat(path); err == nil {
 		return path
 	}
+	_ = os.Remove(filepath.Join(a.dir, "placeholder-v1.png")) // the colourful one
 	if err := writePNG(path, rounded(vinyl(artPixels), artPixels/28)); err != nil {
 		log.Printf("artwork: %v", err)
 		return ""
@@ -253,11 +254,12 @@ func cornerCoverage(x, y, w, h, r int) float64 {
 	return math.Max(0, math.Min(1, float64(r)-d+0.5))
 }
 
-// vinyl draws a record on a dusk gradient: the placeholder cover.
+// vinyl draws a record on a graphite gradient: the placeholder cover. It is
+// kept neutral so it sits quietly in a light or dark menu.
 func vinyl(size int) image.Image {
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
-	top, bottom := color.RGBA{0x4c, 0x1d, 0x95, 0xff}, color.RGBA{0xdb, 0x27, 0x77, 0xff}
-	label := color.RGBA{0xf5, 0x9e, 0x0b, 0xff}
+	top, bottom := color.RGBA{0x48, 0x48, 0x4a, 0xff}, color.RGBA{0x2c, 0x2c, 0x2e, 0xff}
+	label := color.RGBA{0x8e, 0x8e, 0x93, 0xff}
 	c := float64(size) / 2
 	disc := c * 0.82
 	for y := range size {
