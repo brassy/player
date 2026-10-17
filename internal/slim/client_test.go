@@ -1,0 +1,180 @@
+package slim
+
+import (
+	"bufio"
+	"context"
+	"encoding/binary"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// serverFrame encodes a frame as a server sends it.
+func serverFrame(op string, data []byte) []byte {
+	b := make([]byte, 2, 6+len(data))
+	binary.BigEndian.PutUint16(b, uint16(4+len(data)))
+	return append(append(b, op...), data...)
+}
+
+// readClientFrame reads a frame as a client sends it.
+func readClientFrame(r io.Reader) (string, []byte, error) {
+	var h [8]byte
+	if _, err := io.ReadFull(r, h[:]); err != nil {
+		return "", nil, err
+	}
+	d := make([]byte, binary.BigEndian.Uint32(h[4:]))
+	_, err := io.ReadFull(r, d)
+	return string(h[:4]), d, err
+}
+
+func strmStart(httpPort uint16, path string) []byte {
+	b := make([]byte, 24)
+	b[0], b[1], b[2] = 's', '1', 'f'
+	copy(b[3:7], "????")
+	binary.BigEndian.PutUint16(b[18:20], httpPort)
+	return append(b, "GET "+path+" HTTP/1.0\r\n\r\n"...)
+}
+
+func sineFLAC(t *testing.T, seconds string) []byte {
+	t.Helper()
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	path := filepath.Join(t.TempDir(), "a.flac")
+	out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+		"sine=frequency=440:sample_rate=44100:duration="+seconds, "-ac", "2", "-c:a", "flac", path).CombinedOutput()
+	if err != nil {
+		t.Fatalf("ffmpeg: %v\n%s", err, out)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// TestPlayback plays two tracks gaplessly through a fake server, muted, and
+// checks the events the server sees.
+func TestPlayback(t *testing.T) {
+	if testing.Short() {
+		t.Skip("plays audio")
+	}
+	track := sineFLAC(t, "1.5")
+	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/flac")
+		_, _ = w.Write(track)
+	}))
+	defer hs.Close()
+	httpPort := netip.MustParseAddrPort(strings.TrimPrefix(hs.URL, "http://")).Port()
+
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	retryDelay = 100 * time.Millisecond
+	c := New(Config{Server: ln.Addr().String(), Name: "Test", MAC: net.HardwareAddr{2, 0, 0, 0, 0, 1}})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go c.Run(ctx)
+
+	conn, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(20 * time.Second))
+	r := bufio.NewReader(conn)
+	op, data, err := readClientFrame(r)
+	if err != nil || op != "HELO" {
+		t.Fatalf("first frame %q, %v; want HELO", op, err)
+	}
+	if caps := string(data[36:]); !strings.Contains(caps, "ModelName=Test") || !strings.Contains(caps, "flc") {
+		t.Fatalf("HELO capabilities %q", caps)
+	}
+	if got := net.HardwareAddr(data[2:8]).String(); got != "02:00:00:00:00:01" {
+		t.Fatalf("HELO MAC %s", got)
+	}
+
+	// Mute, then play the first track.
+	mute := make([]byte, 18)
+	_, _ = conn.Write(serverFrame("audg", mute))
+	_, _ = conn.Write(serverFrame("strm", strmStart(httpPort, "/1.flac")))
+
+	var events []string
+	sentNext := false
+	for {
+		op, data, err := readClientFrame(r)
+		if err != nil {
+			t.Fatalf("after %v: %v", events, err)
+		}
+		if op != "STAT" {
+			continue
+		}
+		ev := string(data[:4])
+		if ev == "STMt" {
+			continue
+		}
+		events = append(events, ev)
+		if ev == "STMd" && !sentNext {
+			// The decoder is ready: send the next track, as a server does for gapless.
+			sentNext = true
+			_, _ = conn.Write(serverFrame("strm", strmStart(httpPort, "/2.flac")))
+		}
+		if ev == "STMu" {
+			break
+		}
+	}
+	// A short track can start playing (STMs) before it is fully decoded (STMd);
+	// the rest of the order is fixed.
+	var stream []string
+	starts := 0
+	for _, ev := range events {
+		if ev == "STMs" {
+			starts++
+		} else {
+			stream = append(stream, ev)
+		}
+	}
+	got := strings.Join(stream, " ")
+	want := "STMc STMe STMh STMd STMc STMe STMh STMd STMu"
+	if got != want || starts != 2 {
+		t.Fatalf("events %v; want %s with two STMs", events, want)
+	}
+}
+
+func TestStat(t *testing.T) {
+	b := stat{Event: "STMt", BytesReceived: 1 << 33, Jiffies: 7, OutputSize: 100, OutputFullness: 50,
+		ElapsedMS: 12345, Timestamp: 99}.encode()
+	be := binary.BigEndian
+	if len(b) != 53 || string(b[:4]) != "STMt" || be.Uint64(b[15:23]) != 1<<33 || be.Uint32(b[25:29]) != 7 ||
+		be.Uint32(b[33:37]) != 50 || be.Uint32(b[37:41]) != 12 || be.Uint32(b[43:47]) != 12345 ||
+		be.Uint32(b[47:51]) != 99 {
+		t.Fatalf("bad STAT % x", b)
+	}
+}
+
+func TestParseDiscovery(t *testing.T) {
+	reply := []byte("ENAME\x06musicdJSON\x048080IPAD\x0c192.168.1.10")
+	s, ok := parseDiscovery(reply, netip.MustParseAddr("10.0.0.1"))
+	if !ok || s.Name != "musicd" || s.JSONPort != 8080 || s.Addr.String() != "192.168.1.10" {
+		t.Fatalf("got %+v", s)
+	}
+}
+
+func TestGain(t *testing.T) {
+	d := make([]byte, 18)
+	binary.BigEndian.PutUint32(d[10:], 32768)
+	if g, ok := gain(d); !ok || g != 32768 {
+		t.Fatalf("gain %d", g)
+	}
+}

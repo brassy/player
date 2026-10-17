@@ -1,0 +1,276 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"strconv"
+
+	"github.com/caseymrm/menuet/v2"
+
+	"github.com/tallica/music-client/internal/lms"
+	"github.com/tallica/music-client/internal/macui"
+	"github.com/tallica/music-client/internal/slim"
+)
+
+// Icons are SF Symbols registered under these names, so menu rows and the menu
+// bar can use them by name; registerIcons falls back to older system images.
+var (
+	iconPlay     = "MusicClientPlay"
+	iconPause    = "MusicClientPause"
+	iconNext     = "MusicClientNext"
+	iconPrevious = "MusicClientPrevious"
+	iconVolume   = "MusicClientVolume"
+	iconMuted    = "MusicClientMuted"
+	iconIdle     = "MusicClientIdle"
+	iconPlaying  = "MusicClientPlaying"
+)
+
+func registerIcons() {
+	icons := []struct {
+		name     *string
+		symbol   string
+		points   float64
+		fallback string
+	}{
+		{&iconPlay, "play.fill", 12, "NSTouchBarPlayTemplate"},
+		{&iconPause, "pause.fill", 12, "NSTouchBarPauseTemplate"},
+		{&iconNext, "forward.fill", 12, "NSTouchBarSkipAheadTemplate"},
+		{&iconPrevious, "backward.fill", 12, "NSTouchBarSkipBackTemplate"},
+		{&iconVolume, "speaker.wave.2.fill", 12, "NSTouchBarAudioOutputVolumeHighTemplate"},
+		{&iconMuted, "speaker.slash.fill", 12, "NSTouchBarAudioOutputVolumeOffTemplate"},
+		{&iconIdle, "music.note", 15, ""},
+		{&iconPlaying, "waveform", 15, ""},
+	}
+	for _, ic := range icons {
+		if !macui.Symbol(*ic.name, ic.symbol, ic.points, false) {
+			log.Printf("SF Symbol %s unavailable", ic.symbol)
+			*ic.name = ic.fallback
+		}
+	}
+}
+
+func (u *ui) menu() []menuet.MenuItem {
+	st := u.client.Status()
+	u.mu.Lock()
+	now, cfg, found := u.now, u.cfg, u.found
+	u.mu.Unlock()
+
+	var items []menuet.MenuItem
+	items = append(items, u.nowPlaying(now, st)...)
+	items = append(items, menuet.Separator{})
+	if u.rpc() != nil {
+		items = append(items, u.transport(now)...)
+		items = append(items, menuet.Separator{})
+	}
+	items = append(items, connection(st),
+		menuet.Regular{Text: "Server", Children: func() []menuet.MenuItem { return u.serverMenu(cfg, found) }},
+		menuet.Regular{Runs: []menuet.TextRun{
+			{Text: "Player Name    "},
+			{Text: cfg.Name, Color: menuet.LabelSecondary},
+		}, Clicked: u.askName},
+	)
+	return items
+}
+
+// nowPlaying is the cover and the track's details. Informational rows are
+// static, so they keep full contrast instead of the faded look of disabled
+// items.
+func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
+	var items []menuet.MenuItem
+	if cover := u.cover(now); cover != "" {
+		items = append(items, menuet.Image{Path: cover, MaxWidth: artSize, MaxHeight: artSize})
+	}
+	if now == nil || now.Title == "" {
+		msg := "Choose something to play on the server"
+		if !st.Connected {
+			msg = "Waiting for a server"
+		}
+		return append(items,
+			menuet.Regular{Text: "Not Playing", FontSize: 14, FontWeight: menuet.WeightSemibold, Static: true},
+			menuet.Regular{Text: msg, FontSize: 12, Color: menuet.LabelSecondary, Static: true},
+		)
+	}
+
+	items = append(items, menuet.Regular{Text: truncate(now.Title, 42), FontSize: 14,
+		FontWeight: menuet.WeightSemibold, Static: true})
+	if by := byLine(now); by != "" {
+		items = append(items, menuet.Regular{Text: by, FontSize: 13, Color: menuet.LabelSecondary, Static: true})
+	}
+	if now.Duration > 0 {
+		pos := now.Position()
+		left := now.Duration - pos
+		png, err := macui.Progress(artSize, float64(pos)/float64(now.Duration), clock(pos), "−"+clock(left), macui.Dark())
+		if err == nil {
+			items = append(items, menuet.Image{Data: png, MaxWidth: artSize})
+		}
+	}
+	if q := qualityLine(now, st); len(q) > 0 {
+		items = append(items, menuet.Regular{Runs: q, FontSize: 11, Static: true})
+	}
+	return items
+}
+
+// cover is the path of the current track's cover, or of the placeholder.
+func (u *ui) cover(now *lms.Status) string {
+	if now != nil && now.Title != "" {
+		if base := u.httpBase(); base != "" {
+			key := now.CoverID
+			if key == "" {
+				key = now.ArtworkURL
+			}
+			if p := u.art.Cover(base+"|"+key, coverURL(base, now.CoverID, now.ArtworkURL)); p != "" {
+				return p
+			}
+		}
+	}
+	return u.art.Placeholder()
+}
+
+// byLine is "Artist — Album".
+func byLine(now *lms.Status) string {
+	switch {
+	case now.Artist != "" && now.Album != "":
+		return truncate(now.Artist+" — "+now.Album, 46)
+	case now.Artist != "":
+		return truncate(now.Artist, 46)
+	}
+	return truncate(now.Album, 46)
+}
+
+// qualityLine describes the audio quietly: "Hi-Res Lossless" or "Lossless"
+// for lossless sources, then the codec and format. What is decoded here wins
+// over what the server's library says.
+func qualityLine(now *lms.Status, st slim.Status) []menuet.TextRun {
+	codec, bits, rate := "", now.SampleSize, now.SampleRate
+	if o := st.Output; o.Format.Rate > 0 && (o.Playing || o.Paused) {
+		codec, bits, rate = o.Codec, o.Bits, o.Format.Rate
+	}
+	lossy := codec == "MP3" || codec == "Vorbis"
+	var detail string
+	switch {
+	case lossy && now.Bitrate != "":
+		detail = fmt.Sprintf("%s  %s", codec, now.Bitrate)
+	case lossy:
+		detail = codec
+	case bits > 0 && rate > 0:
+		detail = fmt.Sprintf("%s  %d-bit / %s kHz", codec, bits, khz(rate))
+	case rate > 0:
+		detail = fmt.Sprintf("%s  %s kHz", codec, khz(rate))
+	default:
+		detail = codec
+	}
+	var runs []menuet.TextRun
+	if !lossy && codec != "" {
+		label := "Lossless"
+		if bits > 16 || rate > 48000 {
+			label = "Hi-Res Lossless"
+		}
+		runs = append(runs, menuet.TextRun{Text: label + "   ", Color: menuet.LabelSecondary, FontWeight: menuet.WeightMedium})
+	}
+	if detail != "" {
+		runs = append(runs, menuet.TextRun{Text: detail, Color: menuet.LabelTertiary})
+	}
+	return runs
+}
+
+func (u *ui) transport(now *lms.Status) []menuet.MenuItem {
+	mode := ""
+	if now != nil {
+		mode = now.Mode
+	}
+	var play menuet.Regular
+	switch mode {
+	case "play":
+		play = menuet.Regular{Text: "Pause", Image: iconPause, Clicked: func() { u.command("pause", "1") }}
+	case "pause":
+		play = menuet.Regular{Text: "Resume", Image: iconPlay, Clicked: func() { u.command("pause", "0") }}
+	default:
+		play = menuet.Regular{Text: "Play", Image: iconPlay, Clicked: func() { u.command("play") }}
+	}
+	volume := menuet.Regular{Text: "Volume", Image: iconVolume,
+		Children: func() []menuet.MenuItem { return u.volumeMenu(now) }}
+	if now != nil {
+		if now.Volume < 0 {
+			volume.Image = iconMuted
+			volume.Runs = []menuet.TextRun{{Text: "Volume    "}, {Text: "Muted", Color: menuet.LabelSecondary}}
+		} else {
+			volume.Runs = []menuet.TextRun{{Text: "Volume    "}, {Text: fmt.Sprintf("%d%%", now.Volume), Color: menuet.LabelSecondary}}
+		}
+	}
+	return []menuet.MenuItem{
+		play,
+		menuet.Regular{Text: "Next", Image: iconNext, Clicked: func() { u.command("button", "fwd") }},
+		menuet.Regular{Text: "Previous", Image: iconPrevious, Clicked: func() { u.command("button", "rew") }},
+		volume,
+	}
+}
+
+func (u *ui) volumeMenu(now *lms.Status) []menuet.MenuItem {
+	cur := -1
+	if now != nil {
+		cur = now.Volume
+	}
+	var items []menuet.MenuItem
+	for v := 100; v >= 0; v -= 10 {
+		items = append(items, menuet.Regular{
+			Text:    strconv.Itoa(v) + "%",
+			State:   cur >= 0 && cur > v-5 && cur <= v+5,
+			Clicked: func() { u.command("mixer", "volume", strconv.Itoa(v)) },
+		})
+	}
+	return append(items, menuet.Separator{}, menuet.Regular{
+		Text: "Mute", State: now != nil && now.Volume < 0,
+		Clicked: func() { u.command("mixer", "muting") },
+	})
+}
+
+// connection is the status line: a small coloured dot and the server's name.
+func connection(st slim.Status) menuet.Regular {
+	dot := func(c menuet.Color) menuet.TextRun { return menuet.TextRun{Text: "●  ", Color: c, FontSize: 8} }
+	var runs []menuet.TextRun
+	switch {
+	case st.Connected:
+		runs = []menuet.TextRun{dot(menuet.SystemGreen), {Text: serverName(st.Server), Color: menuet.LabelSecondary}}
+	case st.Searching:
+		runs = []menuet.TextRun{dot(menuet.SystemYellow), {Text: "Looking for a server…", Color: menuet.LabelSecondary}}
+	default:
+		runs = []menuet.TextRun{dot(menuet.SystemRed), {Text: "Not connected", Color: menuet.LabelSecondary}}
+	}
+	return menuet.Regular{Runs: runs, FontSize: 12, Static: true}
+}
+
+func serverName(s slim.Server) string {
+	if s.Name != "" {
+		return s.Name
+	}
+	return s.Addr.String()
+}
+
+func (u *ui) serverMenu(cfg slim.Config, found []slim.Server) []menuet.MenuItem {
+	st := u.client.Status()
+	var items []menuet.MenuItem
+	if st.Err != "" && !st.Connected {
+		items = append(items, menuet.Regular{Text: truncate(st.Err, 60), FontSize: 12, Color: menuet.LabelSecondary, Static: true},
+			menuet.Separator{})
+	}
+	items = append(items, menuet.Regular{Text: "Find Automatically", State: cfg.Server == "", Clicked: func() { u.setServer("") }})
+	if len(found) > 0 {
+		items = append(items, menuet.Separator{})
+		for _, s := range found {
+			addr := s.Addr.String()
+			items = append(items, menuet.Regular{
+				Runs: []menuet.TextRun{
+					{Text: serverName(s) + "    "},
+					{Text: addr, Color: menuet.LabelSecondary},
+				},
+				State:   cfg.Server == addr,
+				Clicked: func() { u.setServer(addr) },
+			})
+		}
+	}
+	other := "Other…"
+	if cfg.Server != "" && !hasServer(found, cfg.Server) {
+		other = "Other: " + cfg.Server + "…"
+	}
+	return append(items, menuet.Separator{}, menuet.Regular{Text: other, State: other != "Other…", Clicked: u.askServer})
+}
