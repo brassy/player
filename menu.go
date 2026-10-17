@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"math"
 	"strconv"
 	"time"
 
@@ -100,33 +101,19 @@ func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
 	if now.Duration > 0 {
 		pos := now.Position()
 		left := now.Duration - pos
-		frac, dark := float64(pos)/float64(now.Duration), macui.Dark()
-		png, err := macui.Progress(artSize, frac, -1, clock(pos), "−"+clock(left), dark)
-		if err == nil {
-			bar := menuet.Image{Data: png, MaxWidth: artSize}
-			// A seek in Ogg starts the stream without its headers, which the
-			// decoder cannot play from.
-			if st.Output.Codec != "Vorbis" {
-				d := now.Duration
-				bar.ClickedAt = func(x, _ float64) {
-					u.command("time", strconv.FormatFloat(x*d.Seconds(), 'f', 1, 64))
-				}
-				// While the pointer is on the bar, a knob and the times show
-				// where a click would go. The labels change once a second.
-				last := time.Duration(-1)
-				bar.Hovered = func(x, _ float64) []byte {
-					at := time.Duration(x * float64(d)).Truncate(time.Second)
-					if at == last {
-						return nil
-					}
-					png, err := macui.Progress(artSize, frac, float64(at)/float64(d), clock(at), "−"+clock(d-at), dark)
-					if err != nil {
-						return nil
-					}
-					last = at
-					return png
-				}
+		d := now.Duration
+		var at func(x float64) (float64, string, string)
+		var seek func(x float64)
+		// A seek in Ogg starts the stream without its headers, which the
+		// decoder cannot play from.
+		if st.Output.Codec != "Vorbis" {
+			at = func(x float64) (float64, string, string) {
+				t := time.Duration(x * float64(d)).Truncate(time.Second)
+				return float64(t) / float64(d), clock(t), "−" + clock(d-t)
 			}
+			seek = func(x float64) { u.command("time", strconv.FormatFloat(x*d.Seconds(), 'f', 1, 64)) }
+		}
+		if bar, ok := slider(float64(pos)/float64(d), clock(pos), "−"+clock(left), at, seek); ok {
 			items = append(items, bar)
 		}
 	}
@@ -134,6 +121,37 @@ func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
 		items = append(items, menuet.Regular{Runs: q, FontSize: 11, Static: true})
 	}
 	return items
+}
+
+// slider is a bar filled to frac with left and right under its ends. With
+// set, a click calls it with where it landed, and while the pointer is on the
+// bar a knob and the labels show the spot at gives for it: the knob's place
+// and the labels, which should change in steps so the bar redraws only then.
+func slider(frac float64, left, right string, at func(x float64) (float64, string, string), set func(x float64)) (menuet.Image, bool) {
+	dark := macui.Dark()
+	png, err := macui.Progress(artSize, frac, -1, left, right, dark)
+	if err != nil {
+		return menuet.Image{}, false
+	}
+	bar := menuet.Image{Data: png, MaxWidth: artSize}
+	if set == nil {
+		return bar, true
+	}
+	bar.ClickedAt = func(x, _ float64) { set(x) }
+	last := ""
+	bar.Hovered = func(x, _ float64) []byte {
+		knob, l, r := at(x)
+		if l+"\x00"+r == last {
+			return nil
+		}
+		png, err := macui.Progress(artSize, frac, knob, l, r, dark)
+		if err != nil {
+			return nil
+		}
+		last = l + "\x00" + r
+		return png
+	}
+	return bar, true
 }
 
 // cover is the path of the current track's cover, or of the placeholder.
@@ -213,41 +231,46 @@ func (u *ui) transport(now *lms.Status) []menuet.MenuItem {
 	default:
 		play = menuet.Regular{Text: "Play", Image: iconPlay, Clicked: func() { u.command("play") }}
 	}
-	volume := menuet.Regular{Text: "Volume", Image: iconVolume,
-		Children: func() []menuet.MenuItem { return u.volumeMenu(now) }}
-	if now != nil {
-		if now.Volume < 0 {
-			volume.Image = iconMuted
-			volume.Runs = []menuet.TextRun{{Text: "Volume    "}, {Text: "Muted", Color: menuet.LabelSecondary}}
-		} else {
-			volume.Runs = []menuet.TextRun{{Text: "Volume    "}, {Text: fmt.Sprintf("%d%%", now.Volume), Color: menuet.LabelSecondary}}
-		}
-	}
-	return []menuet.MenuItem{
+	items := []menuet.MenuItem{
 		play,
 		menuet.Regular{Text: "Next", Image: iconNext, Clicked: func() { u.command("button", "fwd") }},
 		menuet.Regular{Text: "Previous", Image: iconPrevious, Clicked: func() { u.command("button", "rew") }},
-		volume,
 	}
+	if now == nil {
+		return items
+	}
+	return append(items, u.volume(now)...)
 }
 
-func (u *ui) volumeMenu(now *lms.Status) []menuet.MenuItem {
-	cur := -1
-	if now != nil {
-		cur = now.Volume
+// volume is a Mute row and a volume slider. The server reports a muted
+// player's volume as negative.
+func (u *ui) volume(now *lms.Status) []menuet.MenuItem {
+	muted, level := now.Volume < 0, now.Volume
+	if muted {
+		level = -level
 	}
-	var items []menuet.MenuItem
-	for v := 100; v >= 0; v -= 10 {
-		items = append(items, menuet.Regular{
-			Text:    strconv.Itoa(v) + "%",
-			State:   cur >= 0 && cur > v-5 && cur <= v+5,
-			Clicked: func() { u.command("mixer", "volume", strconv.Itoa(v)) },
-		})
+	mute := menuet.Regular{Text: "Mute", Image: iconVolume, Clicked: func() { u.command("mixer", "muting", "1") }}
+	right := fmt.Sprintf("%d%%", level)
+	if muted {
+		mute = menuet.Regular{Text: "Unmute", Image: iconMuted, Clicked: func() { u.command("mixer", "muting", "0") }}
+		right = "Muted"
 	}
-	return append(items, menuet.Separator{}, menuet.Regular{
-		Text: "Mute", State: now != nil && now.Volume < 0,
-		Clicked: func() { u.command("mixer", "muting") },
-	})
+	items := []menuet.MenuItem{mute}
+	at := func(x float64) (float64, string, string) {
+		v := math.Round(x * 100)
+		return v / 100, "Volume", fmt.Sprintf("%.0f%%", v)
+	}
+	set := func(x float64) {
+		// Setting the volume leaves a muted player muted.
+		if muted {
+			u.command("mixer", "muting", "0")
+		}
+		u.command("mixer", "volume", strconv.Itoa(int(math.Round(x*100))))
+	}
+	if bar, ok := slider(float64(level)/100, "Volume", right, at, set); ok {
+		items = append(items, bar)
+	}
+	return items
 }
 
 // connection is the status line: a small coloured dot and the server's name.

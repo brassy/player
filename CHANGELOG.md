@@ -35,6 +35,7 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
   and volume controls, a server picker and a player name.
 - Click the progress bar to seek, with a knob and the times previewing the spot under the pointer
   (not in Ogg Vorbis).
+- Volume slider with the same hover preview, and a Mute row.
 - `-server` and `-name` flags, saved as preferences.
 
 [Unreleased]: https://github.com/tallica/music-client/commits/master

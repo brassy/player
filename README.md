@@ -3,8 +3,8 @@
 A macOS menu bar player for Slimproto (Squeezebox protocol) servers, written in Go with
 [menuet](https://github.com/caseymrm/menuet). It uses the `image-clicked-at` branch of the
 [tallica/menuet](https://github.com/tallica/menuet) fork (see the `replace` in `go.mod`), whose
-`Regular.Static` draws the informational rows at full contrast and `Image.ClickedAt` makes the
-progress bar seekable. It is built for
+`Regular.Static` draws the informational rows at full contrast and `Image.ClickedAt` and
+`Image.Hovered` turn the progress and volume bars into sliders. It is built for
 [musicd](../music-server), and works like any squeezelite player: the server finds it,
 streams to it and drives it. The menu shows what plays and sends the transport
 buttons back to the server's queue.
@@ -25,8 +25,9 @@ buttons back to the server's queue.
   - a progress bar with elapsed and remaining time, drawn with CoreGraphics and CoreText
     (`internal/macui`) so it matches light and dark mode;
   - a quiet quality line, such as "Hi-Res Lossless  FLAC 24-bit / 96 kHz";
-  - Play/Pause, Next, Previous and Volume with SF Symbol icons, plus the server picker and the
-    player name.
+  - Play/Pause, Next, Previous and Mute with SF Symbol icons, and a volume slider. Both bars show a
+    knob and the value under the pointer, and set it on click;
+  - the server picker and the player name.
 
   Track info and controls use the server's JSON-RPC interface (`/jsonrpc.js` on the HTTP port
   from the discovery reply).
