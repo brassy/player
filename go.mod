@@ -17,4 +17,4 @@ require (
 	github.com/mewpkg/term v0.0.0-20241026122259-37a80af23985 // indirect
 )
 
-replace github.com/caseymrm/menuet/v2 => github.com/tallica/menuet/v2 v2.0.0-20260926181426-123c4c7b3000
+replace github.com/caseymrm/menuet/v2 => github.com/tallica/menuet/v2 v2.0.0-20261017221518-4704553aa573

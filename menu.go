@@ -101,7 +101,16 @@ func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
 		left := now.Duration - pos
 		png, err := macui.Progress(artSize, float64(pos)/float64(now.Duration), clock(pos), "−"+clock(left), macui.Dark())
 		if err == nil {
-			items = append(items, menuet.Image{Data: png, MaxWidth: artSize})
+			bar := menuet.Image{Data: png, MaxWidth: artSize}
+			// A seek in Ogg starts the stream without its headers, which the
+			// decoder cannot play from.
+			if st.Output.Codec != "Vorbis" {
+				d := now.Duration.Seconds()
+				bar.ClickedAt = func(x, _ float64) {
+					u.command("time", strconv.FormatFloat(x*d, 'f', 1, 64))
+				}
+			}
+			items = append(items, bar)
 		}
 	}
 	if q := qualityLine(now, st); len(q) > 0 {

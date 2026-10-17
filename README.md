@@ -1,9 +1,10 @@
 # music-client
 
 A macOS menu bar player for Slimproto (Squeezebox protocol) servers, written in Go with
-[menuet](https://github.com/caseymrm/menuet). It uses the `static-rows` branch of the
+[menuet](https://github.com/caseymrm/menuet). It uses the `image-clicked-at` branch of the
 [tallica/menuet](https://github.com/tallica/menuet) fork (see the `replace` in `go.mod`), whose
-`Regular.Static` draws the informational rows at full contrast. It is built for
+`Regular.Static` draws the informational rows at full contrast and `Image.ClickedAt` makes the
+progress bar seekable. It is built for
 [musicd](../music-server), and works like any squeezelite player: the server finds it,
 streams to it and drives it. The menu shows what plays and sends the transport
 buttons back to the server's queue.
