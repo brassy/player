@@ -61,10 +61,15 @@ static int isDark(void) {
 
 // renderProgress draws a capsule track filled to frac, with the elapsed time
 // under its left end and the remaining time under its right end, at 2x, and
-// returns it as PNG data. A hover in [0, 1] adds a knob there.
-static CFDataRef renderProgress(double widthPt, double frac, double hover, const char *left, const char *right, int dark) {
+// returns it as PNG data. A target in [0, 1] is where a click or drop would
+// seek: hovering lightens the stretch between frac and target and puts a
+// small knob at target; dragging thickens the track, fills it to target in
+// the accent colour and puts a raised knob there.
+static CFDataRef renderProgress(double widthPt, double frac, double target, int drag, const char *left, const char *right, int dark) {
 	@autoreleasepool {
-		const CGFloat scale = 2, heightPt = 26, barH = 4, knob = 10;
+		const CGFloat scale = 2, heightPt = 28, mid = 20.5;
+		BOOL aim = target >= 0, dragging = aim && drag;
+		CGFloat barH = dragging ? 7 : 4, knob = dragging ? 15 : 10;
 		size_t w = (size_t)(widthPt * scale), h = (size_t)(heightPt * scale);
 		CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
 		CGContextRef ctx = CGBitmapContextCreate(NULL, w, h, 8, 0, cs, kCGImageAlphaPremultipliedLast);
@@ -75,26 +80,52 @@ static CFDataRef renderProgress(double widthPt, double frac, double hover, const
 		CGContextScaleCTM(ctx, scale, scale);
 
 		CGFloat ink = dark ? 1 : 0;
-		CGRect track = CGRectMake(0.5, heightPt - knob / 2 - barH / 2 - 0.5, widthPt - 1, barH);
+		CGRect track = CGRectMake(0.5, mid - barH / 2, widthPt - 1, barH);
+		// The knob is kept whole at the ends rather than centred on them, and
+		// a drag's fill ends under it.
+		CGFloat knobX = aim ? MIN(MAX(track.origin.x + track.size.width * target, knob / 2), widthPt - knob / 2) : 0;
 		CGPathRef capsule = CGPathCreateWithRoundedRect(track, barH / 2, barH / 2, NULL);
 		CGContextAddPath(ctx, capsule);
 		CGContextSetRGBFillColor(ctx, ink, ink, ink, dark ? 0.18 : 0.12);
 		CGContextFillPath(ctx);
-		if (frac > 0) {
-			CGContextSaveGState(ctx);
-			CGContextAddPath(ctx, capsule);
-			CGContextClip(ctx);
+
+		CGContextSaveGState(ctx);
+		CGContextAddPath(ctx, capsule);
+		CGContextClip(ctx);
+		CGFloat x0 = track.origin.x, at = x0 + track.size.width * frac;
+		if (dragging) {
+			NSColor *accent = [[NSColor controlAccentColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+			CGContextSetRGBFillColor(ctx, accent.redComponent, accent.greenComponent, accent.blueComponent, 1);
+			CGContextFillRect(ctx, CGRectMake(x0, track.origin.y, knobX - x0, barH));
+		} else {
+			CGFloat to = aim ? x0 + track.size.width * target : at;
+			CGFloat played = MIN(at, to);
 			CGContextSetRGBFillColor(ctx, ink, ink, ink, dark ? 0.82 : 0.62);
-			CGContextFillRect(ctx, CGRectMake(track.origin.x, track.origin.y, track.size.width * frac, barH));
-			CGContextRestoreGState(ctx);
+			CGContextFillRect(ctx, CGRectMake(x0, track.origin.y, played - x0, barH));
+			if (aim) {
+				// What the seek would skip, or replay, in between.
+				CGContextSetRGBFillColor(ctx, ink, ink, ink, dark ? 0.38 : 0.28);
+				CGContextFillRect(ctx, CGRectMake(played, track.origin.y, fabs(to - at), barH));
+			}
 		}
+		CGContextRestoreGState(ctx);
 		CGPathRelease(capsule);
-		if (hover >= 0) {
-			// Kept whole at the ends rather than centred on them.
-			CGFloat x = MIN(MAX(track.origin.x + track.size.width * hover, knob / 2), widthPt - knob / 2);
-			CGFloat y = CGRectGetMidY(track);
-			CGContextSetRGBFillColor(ctx, ink, ink, ink, dark ? 0.95 : 0.75);
-			CGContextFillEllipseInRect(ctx, CGRectMake(x - knob / 2, y - knob / 2, knob, knob));
+
+		if (dragging) {
+			CGRect r = CGRectMake(knobX - knob / 2, mid - knob / 2, knob, knob);
+			CGContextSaveGState(ctx);
+			CGContextSetShadowWithColor(ctx, CGSizeMake(0, -0.5), 2,
+				[NSColor colorWithWhite:0 alpha:(dark ? 0.6 : 0.3)].CGColor);
+			CGContextSetRGBFillColor(ctx, 1, 1, 1, 1);
+			CGContextFillEllipseInRect(ctx, r);
+			CGContextRestoreGState(ctx);
+			CGContextSetRGBStrokeColor(ctx, 0, 0, 0, dark ? 0.25 : 0.12);
+			CGContextSetLineWidth(ctx, 0.5);
+			CGContextStrokeEllipseInRect(ctx, CGRectInset(r, 0.25, 0.25));
+		} else if (aim) {
+			CGFloat k = dark ? 0.95 : 0.25; // opaque, so the track doesn't show through
+			CGContextSetRGBFillColor(ctx, k, k, k, 1);
+			CGContextFillEllipseInRect(ctx, CGRectMake(knobX - knob / 2, mid - knob / 2, knob, knob));
 		}
 
 		NSGraphicsContext *g = [NSGraphicsContext graphicsContextWithCGContext:ctx flipped:NO];
@@ -102,7 +133,8 @@ static CFDataRef renderProgress(double widthPt, double frac, double hover, const
 		[NSGraphicsContext setCurrentContext:g];
 		NSDictionary *attrs = @{
 			NSFontAttributeName : [NSFont monospacedDigitSystemFontOfSize:10 weight:NSFontWeightMedium],
-			NSForegroundColorAttributeName : [NSColor colorWithWhite:ink alpha:(dark ? 0.55 : 0.5)],
+			// A drag brightens the times, which are where it would land.
+			NSForegroundColorAttributeName : [NSColor colorWithWhite:ink alpha:(dragging ? (dark ? 0.85 : 0.75) : (dark ? 0.55 : 0.5))],
 		};
 		NSString *l = [NSString stringWithUTF8String:left];
 		NSString *r = [NSString stringWithUTF8String:right];
@@ -152,20 +184,24 @@ func Symbol(name, symbol string, points float64, bold bool) bool {
 func Dark() bool { return C.isDark() != 0 }
 
 // Progress renders a progress bar width points wide, filled to frac, with the
-// left and right labels under its ends, as PNG data. A hover in [0, 1] draws
-// a knob there; pass a negative one for none.
-func Progress(width int, frac, hover float64, left, right string, dark bool) ([]byte, error) {
+// left and right labels under its ends, as PNG data. A target in [0, 1] shows
+// where a seek would land, as a hover or, with drag, as a drag in progress;
+// pass a negative one for neither.
+func Progress(width int, frac, target float64, drag bool, left, right string, dark bool) ([]byte, error) {
 	cl, cr := C.CString(left), C.CString(right)
 	defer C.free(unsafe.Pointer(cl))
 	defer C.free(unsafe.Pointer(cr))
-	d := C.int(0)
+	d, g := C.int(0), C.int(0)
 	if dark {
 		d = 1
 	}
-	if hover >= 0 {
-		hover = min(1, hover)
+	if drag {
+		g = 1
 	}
-	data := C.renderProgress(C.double(width), C.double(min(1, max(0, frac))), C.double(hover), cl, cr, d)
+	if target >= 0 {
+		target = min(1, target)
+	}
+	data := C.renderProgress(C.double(width), C.double(min(1, max(0, frac))), C.double(target), g, cl, cr, d)
 	if data == 0 {
 		return nil, errors.New("macui: cannot render the progress bar")
 	}

@@ -124,12 +124,13 @@ func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
 }
 
 // slider is a bar filled to frac with left and right under its ends. With
-// set, a click calls it with where it landed, and while the pointer is on the
-// bar a knob and the labels show the spot at gives for it: the knob's place
-// and the labels, which should change in steps so the bar redraws only then.
+// set, it is a control: while the pointer hovers, and more boldly while it
+// drags, the bar shows the spot at gives for it (the knob's place) and the
+// labels for that spot. A click or a drop calls set with where it landed.
+// at's answers should change in steps, so the bar redraws only then.
 func slider(frac float64, left, right string, at func(x float64) (float64, string, string), set func(x float64)) (menuet.Image, bool) {
 	dark := macui.Dark()
-	png, err := macui.Progress(artSize, frac, -1, left, right, dark)
+	png, err := macui.Progress(artSize, frac, -1, false, left, right, dark)
 	if err != nil {
 		return menuet.Image{}, false
 	}
@@ -138,19 +139,26 @@ func slider(frac float64, left, right string, at func(x float64) (float64, strin
 		return bar, true
 	}
 	bar.ClickedAt = func(x, _ float64) { set(x) }
-	last := ""
-	bar.Hovered = func(x, _ float64) []byte {
+	// The last picture is handed back rather than nil, so it shows again
+	// when the pointer returns to the same spot after the row's own picture
+	// came back.
+	var last string
+	var lastPNG []byte
+	picture := func(x float64, drag bool) []byte {
 		knob, l, r := at(x)
-		if l+"\x00"+r == last {
-			return nil
+		key := fmt.Sprint(knob, l, r, drag)
+		if key == last {
+			return lastPNG
 		}
-		png, err := macui.Progress(artSize, frac, knob, l, r, dark)
+		png, err := macui.Progress(artSize, frac, knob, drag, l, r, dark)
 		if err != nil {
 			return nil
 		}
-		last = l + "\x00" + r
+		last, lastPNG = key, png
 		return png
 	}
+	bar.Hovered = func(x, _ float64) []byte { return picture(x, false) }
+	bar.Dragged = func(x, _ float64) []byte { return picture(x, true) }
 	return bar, true
 }
 

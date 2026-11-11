@@ -1,6 +1,6 @@
 module github.com/tallica/music-client
 
-go 1.27.2
+go 1.27.4
 
 require (
 	github.com/caseymrm/menuet/v2 v2.16.0
@@ -17,4 +17,4 @@ require (
 	github.com/mewpkg/term v0.0.0-20241026122259-37a80af23985 // indirect
 )
 
-replace github.com/caseymrm/menuet/v2 => github.com/tallica/menuet/v2 v2.0.0-20261017222216-6ebf4068b52c
+replace github.com/caseymrm/menuet/v2 => github.com/tallica/menuet/v2 v2.0.0-20261110221136-31cdd526139f
