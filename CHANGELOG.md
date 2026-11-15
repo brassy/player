@@ -30,6 +30,9 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
   changes.
 - Server volume (`audg`), with unity gain leaving samples untouched.
 - Playback continues from the buffers while the control connection is down.
+- A Control menu that switches the menu to another of musicd's players, such as a WiiM Pro Plus
+  over UPnP or Squeezelite. The menu then shows that player's track and sends it the transport,
+  seek and volume commands through musicd's REST API.
 - Menu bar app with cover art (cached in `~/Library/Caches/music-client/artwork`), title,
   artist and album, a progress bar with elapsed and remaining time, a quality line, transport
   and volume controls, a server picker and a player name.

@@ -1,16 +1,18 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"math"
-	"strconv"
 	"time"
 
 	"github.com/caseymrm/menuet/v2"
 
 	"github.com/tallica/music-client/internal/lms"
 	"github.com/tallica/music-client/internal/macui"
+	"github.com/tallica/music-client/internal/musicd"
+	"github.com/tallica/music-client/internal/player"
 	"github.com/tallica/music-client/internal/slim"
 )
 
@@ -55,17 +57,22 @@ func (u *ui) menu() []menuet.MenuItem {
 	st := u.client.Status()
 	u.mu.Lock()
 	now, cfg, found := u.now, u.cfg, u.found
+	target, devices, devErr := u.target, u.devices, u.devErr
 	u.mu.Unlock()
 
 	var items []menuet.MenuItem
 	items = append(items, u.nowPlaying(now, st)...)
 	items = append(items, menuet.Separator{})
-	if u.rpc() != nil {
+	if u.remote() != nil {
 		items = append(items, u.transport(now)...)
 		items = append(items, menuet.Separator{})
 	}
 	items = append(items, connection(st),
 		menuet.Regular{Text: "Server", Children: func() []menuet.MenuItem { return u.serverMenu(cfg, found) }},
+		menuet.Regular{Runs: []menuet.TextRun{
+			{Text: "Control    "},
+			{Text: targetName(target, devices), Color: menuet.LabelSecondary},
+		}, Children: func() []menuet.MenuItem { return u.controlMenu(target, devices, devErr) }},
 		menuet.Regular{Runs: []menuet.TextRun{
 			{Text: "Player Name    "},
 			{Text: cfg.Name, Color: menuet.LabelSecondary},
@@ -78,14 +85,25 @@ func (u *ui) menu() []menuet.MenuItem {
 // static, so they keep full contrast instead of the faded look of disabled
 // items.
 func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
+	dev, other := u.targetDevice()
+	u.mu.Lock()
+	local := u.target == ""
+	u.mu.Unlock()
+	if !local {
+		// What this Mac decodes says nothing about another player.
+		st.Output = player.State{}
+	}
 	var items []menuet.MenuItem
 	if cover := u.cover(now); cover != "" {
 		items = append(items, menuet.Image{Path: cover, MaxWidth: artSize, MaxHeight: artSize})
 	}
 	if now == nil || now.Title == "" {
 		msg := "Choose something to play on the server"
-		if !st.Connected {
+		switch {
+		case !st.Connected:
 			msg = "Waiting for a server"
+		case other && !dev.Online:
+			msg = dev.Name + " is offline"
 		}
 		return append(items,
 			menuet.Regular{Text: "Not Playing", FontSize: 14, FontWeight: menuet.WeightSemibold, Static: true},
@@ -104,14 +122,21 @@ func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
 		d := now.Duration
 		var at func(x float64) (float64, string, string)
 		var seek func(x float64)
-		// A seek in Ogg starts the stream without its headers, which the
-		// decoder cannot play from.
-		if st.Output.Codec != "Vorbis" {
+		// A seek in Ogg starts the stream without its headers, which this
+		// Mac's decoder cannot play from. Other players say whether they seek.
+		canSeek := st.Output.Codec != "Vorbis"
+		if !local {
+			canSeek = !other || dev.Capabilities.Seek
+		}
+		if canSeek {
 			at = func(x float64) (float64, string, string) {
 				t := time.Duration(x * float64(d)).Truncate(time.Second)
 				return float64(t) / float64(d), clock(t), "−" + clock(d-t)
 			}
-			seek = func(x float64) { u.command("time", strconv.FormatFloat(x*d.Seconds(), 'f', 1, 64)) }
+			seek = func(x float64) {
+				pos := time.Duration(x * float64(d))
+				u.command("seek", func(ctx context.Context, r remote) error { return r.Seek(ctx, pos) })
+			}
 		}
 		if bar, ok := slider(float64(pos)/float64(d), clock(pos), "−"+clock(left), at, seek); ok {
 			items = append(items, bar)
@@ -193,11 +218,11 @@ func byLine(now *lms.Status) string {
 // for lossless sources, then the codec and format. What is decoded here wins
 // over what the server's library says.
 func qualityLine(now *lms.Status, st slim.Status) []menuet.TextRun {
-	codec, bits, rate := "", now.SampleSize, now.SampleRate
+	codec, bits, rate := now.Codec, now.SampleSize, now.SampleRate
 	if o := st.Output; o.Format.Rate > 0 && (o.Playing || o.Paused) {
 		codec, bits, rate = o.Codec, o.Bits, o.Format.Rate
 	}
-	lossy := codec == "MP3" || codec == "Vorbis"
+	lossy := codec == "MP3" || codec == "Vorbis" || codec == "AAC" || codec == "Opus"
 	var detail string
 	switch {
 	case lossy && now.Bitrate != "":
@@ -233,16 +258,16 @@ func (u *ui) transport(now *lms.Status) []menuet.MenuItem {
 	var play menuet.Regular
 	switch mode {
 	case "play":
-		play = menuet.Regular{Text: "Pause", Image: iconPause, Clicked: func() { u.command("pause", "1") }}
+		play = menuet.Regular{Text: "Pause", Image: iconPause, Clicked: u.action("pause", remote.Pause)}
 	case "pause":
-		play = menuet.Regular{Text: "Resume", Image: iconPlay, Clicked: func() { u.command("pause", "0") }}
+		play = menuet.Regular{Text: "Resume", Image: iconPlay, Clicked: u.action("resume", remote.Resume)}
 	default:
-		play = menuet.Regular{Text: "Play", Image: iconPlay, Clicked: func() { u.command("play") }}
+		play = menuet.Regular{Text: "Play", Image: iconPlay, Clicked: u.action("play", remote.Play)}
 	}
 	items := []menuet.MenuItem{
 		play,
-		menuet.Regular{Text: "Next", Image: iconNext, Clicked: func() { u.command("button", "fwd") }},
-		menuet.Regular{Text: "Previous", Image: iconPrevious, Clicked: func() { u.command("button", "rew") }},
+		menuet.Regular{Text: "Next", Image: iconNext, Clicked: u.action("next", remote.Next)},
+		menuet.Regular{Text: "Previous", Image: iconPrevious, Clicked: u.action("previous", remote.Previous)},
 	}
 	if now == nil {
 		return items
@@ -257,10 +282,15 @@ func (u *ui) volume(now *lms.Status) []menuet.MenuItem {
 	if muted {
 		level = -level
 	}
-	mute := menuet.Regular{Text: "Mute", Image: iconVolume, Clicked: func() { u.command("mixer", "muting", "1") }}
+	setMute := func(on bool) func() {
+		return func() {
+			u.command("mute", func(ctx context.Context, r remote) error { return r.SetMute(ctx, on) })
+		}
+	}
+	mute := menuet.Regular{Text: "Mute", Image: iconVolume, Clicked: setMute(true)}
 	right := fmt.Sprintf("%d%%", level)
 	if muted {
-		mute = menuet.Regular{Text: "Unmute", Image: iconMuted, Clicked: func() { u.command("mixer", "muting", "0") }}
+		mute = menuet.Regular{Text: "Unmute", Image: iconMuted, Clicked: setMute(false)}
 		right = "Muted"
 	}
 	items := []menuet.MenuItem{mute}
@@ -269,11 +299,16 @@ func (u *ui) volume(now *lms.Status) []menuet.MenuItem {
 		return v / 100, "Volume", fmt.Sprintf("%.0f%%", v)
 	}
 	set := func(x float64) {
-		// Setting the volume leaves a muted player muted.
-		if muted {
-			u.command("mixer", "muting", "0")
-		}
-		u.command("mixer", "volume", strconv.Itoa(int(math.Round(x*100))))
+		v := int(math.Round(x * 100))
+		u.command("volume", func(ctx context.Context, r remote) error {
+			// Setting the volume leaves a muted player muted.
+			if muted {
+				if err := r.SetMute(ctx, false); err != nil {
+					return err
+				}
+			}
+			return r.SetVolume(ctx, v)
+		})
 	}
 	if bar, ok := slider(float64(level)/100, "Volume", right, at, set); ok {
 		items = append(items, bar)
@@ -330,4 +365,61 @@ func (u *ui) serverMenu(cfg slim.Config, found []slim.Server) []menuet.MenuItem 
 		other = "Other: " + cfg.Server + "…"
 	}
 	return append(items, menuet.Separator{}, menuet.Regular{Text: other, State: other != "Other…", Clicked: u.askServer})
+}
+
+// action is a menu click that runs a transport action on the controlled
+// player.
+func (u *ui) action(name string, do func(remote, context.Context) error) func() {
+	return func() {
+		u.command(name, func(ctx context.Context, r remote) error { return do(r, ctx) })
+	}
+}
+
+// targetName is the controlled player's name for the Control row.
+func targetName(target string, devices []musicd.Device) string {
+	if target == "" {
+		return "This Mac"
+	}
+	for _, d := range devices {
+		if d.ID == target {
+			return truncate(d.Name, 30)
+		}
+	}
+	return truncate(target, 30)
+}
+
+// controlMenu picks the player the menu shows and drives: this Mac, or
+// another of the server's players, such as a WiiM.
+func (u *ui) controlMenu(target string, devices []musicd.Device, devErr string) []menuet.MenuItem {
+	items := []menuet.MenuItem{
+		menuet.Regular{Text: "This Mac", State: target == "", Clicked: func() { u.setTarget("") }},
+	}
+	listed := target == ""
+	var others []menuet.MenuItem
+	for _, d := range devices {
+		id := d.ID
+		listed = listed || id == target
+		runs := []menuet.TextRun{{Text: truncate(d.Name, 36)}}
+		if d.Model != "" && d.Model != d.Name {
+			runs = append(runs, menuet.TextRun{Text: "    " + truncate(d.Model, 24), Color: menuet.LabelSecondary})
+		}
+		if !d.Online {
+			runs = append(runs, menuet.TextRun{Text: "    Offline", Color: menuet.LabelTertiary})
+		}
+		others = append(others, menuet.Regular{Runs: runs, State: id == target, Clicked: func() { u.setTarget(id) }})
+	}
+	if !listed {
+		// The saved player is not on this server, or the list is not in yet.
+		others = append(others, menuet.Regular{Text: truncate(target, 40), State: true})
+	}
+	if len(others) > 0 {
+		items = append(items, menuet.Separator{})
+		items = append(items, others...)
+	}
+	if devErr != "" {
+		items = append(items, menuet.Separator{},
+			menuet.Regular{Text: "Players unavailable: " + truncate(devErr, 50), FontSize: 12,
+				Color: menuet.LabelSecondary, Static: true})
+	}
+	return items
 }

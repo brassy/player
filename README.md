@@ -29,10 +29,16 @@ buttons back to the server's queue.
     knob and the value under the pointer, and set it on click or drag. While dragging, the bar
     thickens and fills in the accent colour up to a raised knob under the pointer; the drop sets
     the value, and dragging off the bar cancels;
-  - the server picker and the player name.
+  - the server picker, the Control picker and the player name.
 
   Track info and controls use the server's JSON-RPC interface (`/jsonrpc.js` on the HTTP port
   from the discovery reply).
+- **Remote control:** the Control menu lists the other players musicd knows, such as a WiiM Pro Plus
+  reached over UPnP or its Squeezelite player. Pick one and the menu shows what it plays, with its
+  cover, progress, quality and volume, and the buttons and sliders drive it through musicd's REST API
+  (`/api/v1/devices` and `/api/v1/sessions/{id}`). "This Mac" goes back to the built-in player, which
+  keeps playing whatever the server sends it. The choice is saved. This needs musicd: other Slimproto
+  servers list no players there.
 
 ## Build and run
 
@@ -56,6 +62,7 @@ On the musicd side, enable Slimproto with `musicd --slimproto`.
 | `internal/player` | Track queue, per-track buffers, gapless switching, events |
 | `internal/audio` | AudioQueue output (cgo) |
 | `internal/lms` | JSON-RPC client for status and commands |
+| `internal/musicd` | musicd REST client: the server's players and their sessions |
 | `internal/macui` | SF Symbol icons and the rendered progress bar (cgo, AppKit) |
 
 ## Limitations

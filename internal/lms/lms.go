@@ -73,8 +73,10 @@ type Status struct {
 	SampleRate int    // Hz, from the server's library
 	SampleSize int    // bits
 	Bitrate    string // such as "320kbps"
-	Index      int
-	Tracks     int
+	Codec      string // such as "FLAC" or "MP3", when the server says
+
+	Index  int
+	Tracks int
 	// Fetched is when the status was read, to move Time on while playing.
 	Fetched time.Time
 }

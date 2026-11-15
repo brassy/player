@@ -21,6 +21,7 @@ import (
 	"github.com/caseymrm/menuet/v2"
 
 	"github.com/tallica/music-client/internal/lms"
+	"github.com/tallica/music-client/internal/musicd"
 	"github.com/tallica/music-client/internal/slim"
 )
 
@@ -31,6 +32,7 @@ const (
 	prefServer = "server"
 	prefName   = "name"
 	prefMAC    = "mac"
+	prefTarget = "target" // the device id of the player to control; empty for this Mac
 )
 
 func main() {
@@ -50,7 +52,7 @@ func main() {
 		cfg.Name = defaultName()
 	}
 
-	u := &ui{client: slim.New(cfg), cfg: cfg}
+	u := &ui{client: slim.New(cfg), cfg: cfg, target: prefs.String(prefTarget)}
 	u.client.OnChange = u.refresh
 	u.art = newArtCache(u.refresh)
 
@@ -99,15 +101,54 @@ type ui struct {
 	cfg   slim.Config
 	now   *lms.Status // what the server says plays; nil if unknown
 	found []slim.Server
+	// target is the device id of the player the menu controls, or "" for this
+	// Mac. devices are the server's other players, listed when devicesAt.
+	target    string
+	devices   []musicd.Device
+	devicesAt time.Time
+	devErr    string
 }
 
-// rpc returns a JSON-RPC client for the connected server, or nil.
-func (u *ui) rpc() *lms.Client {
+// remote returns the player the menu controls on the connected server, or nil.
+func (u *ui) remote() remote {
 	base := u.httpBase()
 	if base == "" {
 		return nil
 	}
-	return lms.New(strings.TrimPrefix(base, "http://"), u.client.MAC())
+	u.mu.Lock()
+	target := u.target
+	u.mu.Unlock()
+	if target == "" {
+		return rpcRemote{lms.New(strings.TrimPrefix(base, "http://"), u.client.MAC())}
+	}
+	return restRemote{musicd.New(base), target}
+}
+
+// selfID is this Mac's device id on musicd.
+func (u *ui) selfID() string { return "slimproto:" + u.client.MAC() }
+
+// targetDevice is the controlled player as the server lists it, if it is
+// another player and listed.
+func (u *ui) targetDevice() (musicd.Device, bool) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for _, d := range u.devices {
+		if u.target != "" && d.ID == u.target {
+			return d, true
+		}
+	}
+	return musicd.Device{}, false
+}
+
+// setTarget makes the menu control the player with this device id, or this
+// Mac for "".
+func (u *ui) setTarget(id string) {
+	menuet.Defaults().SetString(prefTarget, id)
+	u.mu.Lock()
+	u.target, u.now = id, nil
+	u.mu.Unlock()
+	u.refresh()
+	go u.update(context.Background())
 }
 
 // httpBase is the connected server's HTTP address, or "" when unknown.
@@ -134,7 +175,8 @@ func (u *ui) poll(ctx context.Context) {
 }
 
 func (u *ui) update(ctx context.Context) {
-	c := u.rpc()
+	u.listDevices(ctx)
+	c := u.remote()
 	var st *lms.Status
 	if c != nil {
 		cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -150,16 +192,45 @@ func (u *ui) update(ctx context.Context) {
 	u.refresh()
 }
 
-// command sends a request to the server and refreshes the track info.
-func (u *ui) command(args ...string) {
-	c := u.rpc()
-	if c == nil {
+// listDevices refreshes the server's players for the Control menu, at most
+// every 15 seconds.
+func (u *ui) listDevices(ctx context.Context) {
+	base := u.httpBase()
+	u.mu.Lock()
+	fresh := time.Since(u.devicesAt) < 15*time.Second
+	u.mu.Unlock()
+	if base == "" || fresh {
+		return
+	}
+	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	devs, err := musicd.New(base).Devices(cctx)
+	cancel()
+	self := u.selfID()
+	var others []musicd.Device
+	for _, d := range devs {
+		if d.ID != self {
+			others = append(others, d)
+		}
+	}
+	u.mu.Lock()
+	u.devices, u.devicesAt, u.devErr = others, time.Now(), ""
+	if err != nil {
+		u.devErr = err.Error()
+	}
+	u.mu.Unlock()
+}
+
+// command runs an action on the controlled player and refreshes the track
+// info.
+func (u *ui) command(name string, do func(ctx context.Context, r remote) error) {
+	r := u.remote()
+	if r == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := c.Request(ctx, args...); err != nil {
-		log.Printf("%s: %v", strings.Join(args, " "), err)
+	if err := do(ctx, r); err != nil {
+		log.Printf("%s: %v", name, err)
 	}
 	time.Sleep(300 * time.Millisecond)
 	u.update(context.Background())
@@ -184,11 +255,11 @@ func (u *ui) discover(ctx context.Context) {
 func (u *ui) refresh() {
 	st := u.client.Status()
 	u.mu.Lock()
-	now := u.now
+	now, local := u.now, u.target == ""
 	u.mu.Unlock()
 	// The menu bar shows only whether something plays; the track is in the menu.
 	state := &menuet.MenuState{Image: iconIdle}
-	if st.Output.Playing || (now != nil && now.Mode == "play") {
+	if (local && st.Output.Playing) || (now != nil && now.Mode == "play") {
 		state.Image = iconPlaying
 	}
 	if state.Image == "" { // no SF Symbols
@@ -212,7 +283,7 @@ func (u *ui) setServer(addr string) {
 	u.mu.Lock()
 	u.cfg.Server = addr
 	cfg := u.cfg
-	u.now = nil
+	u.now, u.devices, u.devicesAt = nil, nil, time.Time{}
 	u.mu.Unlock()
 	u.client.SetConfig(cfg)
 	u.refresh()
