@@ -3,7 +3,7 @@ module github.com/tallica/music-client
 go 1.27.4
 
 require (
-	github.com/caseymrm/menuet/v2 v2.16.0
+	github.com/caseymrm/menuet/v2 v2.18.1-0.20261112150239-d6c8b20fce32
 	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/jfreymuth/oggvorbis v1.0.5
 	github.com/mewkiz/flac v1.0.14
@@ -16,5 +16,3 @@ require (
 	github.com/mewkiz/pkg v0.0.0-20250417130911-3f050ff8c56d // indirect
 	github.com/mewpkg/term v0.0.0-20241026122259-37a80af23985 // indirect
 )
-
-replace github.com/caseymrm/menuet/v2 => github.com/tallica/menuet/v2 v2.0.0-20261110221136-31cdd526139f
