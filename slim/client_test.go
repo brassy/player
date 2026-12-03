@@ -100,7 +100,8 @@ func TestPlayback(t *testing.T) {
 	if err != nil || op != "HELO" {
 		t.Fatalf("first frame %q, %v; want HELO", op, err)
 	}
-	if caps := string(data[36:]); !strings.Contains(caps, "ModelName=Test") || !strings.Contains(caps, "flc") {
+	if caps := string(data[36:]); !strings.Contains(caps, "ModelName=Test") || !strings.Contains(caps, "flc") ||
+		!strings.Contains(caps, "aac") || !strings.Contains(caps, "alc") {
 		t.Fatalf("HELO capabilities %q", caps)
 	}
 	if got := net.HardwareAddr(data[2:8]).String(); got != "02:00:00:00:00:01" {

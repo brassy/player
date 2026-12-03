@@ -454,6 +454,10 @@ func codecName(format byte) string {
 		return "Vorbis"
 	case 'p':
 		return "PCM"
+	case 'a':
+		return "AAC"
+	case 'l':
+		return "ALAC"
 	}
 	return string(format)
 }

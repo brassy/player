@@ -26,6 +26,8 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
   `host[:port]`.
 - Pure Go decoding of FLAC (including headerless seek streams), WAV, AIFF, raw PCM, MP3 and
   Ogg Vorbis, played bit-perfect at the source sample rate through an AudioQueue.
+- AAC (ADTS and M4A, HE-AAC included) and ALAC decoded with macOS AudioToolbox and announced to
+  the server, with the encoder delay of M4A files trimmed for gapless playback.
 - Gapless playback with a 20-second buffer per track, reopening the output when the sample rate
   changes.
 - Server volume (`audg`), with unity gain leaving samples untouched.

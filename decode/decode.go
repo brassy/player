@@ -1,5 +1,6 @@
 // Package decode turns the audio streams a Slimproto server sends into
-// interleaved, left-justified 32-bit PCM.
+// interleaved, left-justified 32-bit PCM. FLAC, PCM, MP3 and Ogg Vorbis are
+// decoded in pure Go, AAC and ALAC with macOS AudioToolbox.
 package decode
 
 import (
@@ -35,9 +36,10 @@ type PCMParams struct {
 var ErrUnsupported = errors.New("decode: unsupported format")
 
 // Codecs is the codec list announced in HELO, matching New.
-var Codecs = []string{"flc", "pcm", "aif", "mp3", "ogg"}
+var Codecs = []string{"flc", "pcm", "aif", "mp3", "ogg", "aac", "alc"}
 
-// New starts a decoder for the strm format code ('f', 'p', 'm', 'o').
+// New starts a decoder for the strm format code ('f', 'p', 'm', 'o', 'a',
+// 'l'). An 'a' stream may be ADTS or MP4; 'l' is ALAC in MP4.
 func New(format byte, p PCMParams, r io.Reader) (Decoder, error) {
 	br := bufio.NewReaderSize(r, 64<<10)
 	switch format {
@@ -49,6 +51,8 @@ func New(format byte, p PCMParams, r io.Reader) (Decoder, error) {
 		return newMP3(br)
 	case 'o':
 		return newVorbis(br)
+	case 'a', 'l':
+		return newAudioToolbox(format, br)
 	}
 	return nil, fmt.Errorf("%w: %q", ErrUnsupported, format)
 }

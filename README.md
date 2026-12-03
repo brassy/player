@@ -13,7 +13,9 @@ buttons back to the server's queue.
 
 - **Discovery:** finds servers by UDP broadcast on port 3483, or connects to a fixed `host[:port]`.
 - **Formats:** FLAC (including the headerless streams a seek produces), WAV, AIFF, raw PCM, MP3 and
-  Ogg Vorbis, decoded in pure Go and played bit-perfect at the source sample rate through an AudioQueue.
+  Ogg Vorbis, decoded in pure Go, and AAC (ADTS and M4A, HE-AAC included) and ALAC, decoded with
+  AudioToolbox. All play bit-perfect at the source sample rate through an AudioQueue. The encoder
+  delay in M4A files is trimmed, so AAC plays gaplessly too.
 - **Gapless:** each stream decodes into its own 20-second buffer. `STMd` asks the server for the next
   track, which then follows without a gap. If the sample rate changes, the output reopens.
 - **Volume:** applies the server's `audg` gain, and each track's ReplayGain from `strm s` on top of
@@ -59,7 +61,7 @@ On the musicd side, enable Slimproto with `musicd --slimproto`.
 | Package | Purpose |
 |---|---|
 | `slim` | Slimproto: discovery, HELO/STAT, `strm`/`audg`/`setd`/`serv`, stream fetch |
-| `decode` | FLAC, PCM (WAV/AIFF/raw), MP3, Ogg Vorbis to 32-bit PCM |
+| `decode` | FLAC, PCM (WAV/AIFF/raw), MP3, Ogg Vorbis (pure Go), AAC and ALAC (AudioToolbox, cgo) to 32-bit PCM |
 | `player` | Track queue, per-track buffers, gapless switching, events |
 | `audio` | AudioQueue output (cgo) |
 | `internal/lms` | JSON-RPC client for status and commands |
@@ -68,11 +70,13 @@ On the musicd side, enable Slimproto with `musicd --slimproto`.
 
 The first four packages are importable, for example `github.com/tallica/music-client/slim`,
 so another program can embed the player. They build on macOS with cgo only, because `audio`
-uses AudioQueue.
+uses AudioQueue and `decode` uses AudioToolbox for AAC and ALAC.
 
 ## Limitations
 
-- AAC/ALAC and WMA are not decoded and not announced.
+- WMA is not decoded and not announced.
+- An M4A file with its `moov` box after the audio can't be streamed and fails (`STMn`). musicd
+  rewrites such files before sending them.
 - A seek within MP3 or Ogg restarts the stream at a byte offset. MP3 resyncs, but Ogg Vorbis
   needs its headers, so seeking in Ogg fails (`STMn`).
 - No synchronized playback with other players: `strm u` timestamps are ignored.
