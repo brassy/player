@@ -14,7 +14,7 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/tallica/music-client/internal/decode"
+	"github.com/tallica/music-client/decode"
 )
 
 // Port is the Slimproto discovery (UDP) and control (TCP) port.

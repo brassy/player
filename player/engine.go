@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/tallica/music-client/internal/audio"
+	"github.com/tallica/music-client/audio"
 )
 
 // Event is something the output did, reported to the server as a STAT.

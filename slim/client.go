@@ -15,9 +15,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/tallica/music-client/internal/audio"
-	"github.com/tallica/music-client/internal/decode"
-	"github.com/tallica/music-client/internal/player"
+	"github.com/tallica/music-client/audio"
+	"github.com/tallica/music-client/decode"
+	"github.com/tallica/music-client/player"
 )
 
 // Config is what the client connects as and to.

@@ -12,8 +12,8 @@ import (
 	"github.com/tallica/music-client/internal/lms"
 	"github.com/tallica/music-client/internal/macui"
 	"github.com/tallica/music-client/internal/musicd"
-	"github.com/tallica/music-client/internal/player"
-	"github.com/tallica/music-client/internal/slim"
+	"github.com/tallica/music-client/player"
+	"github.com/tallica/music-client/slim"
 )
 
 // Icons are SF Symbols registered under these names, so menu rows and the menu

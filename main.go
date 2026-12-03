@@ -22,7 +22,7 @@ import (
 
 	"github.com/tallica/music-client/internal/lms"
 	"github.com/tallica/music-client/internal/musicd"
-	"github.com/tallica/music-client/internal/slim"
+	"github.com/tallica/music-client/slim"
 )
 
 const appName = "Music Client"

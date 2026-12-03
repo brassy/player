@@ -57,13 +57,17 @@ On the musicd side, enable Slimproto with `musicd --slimproto`.
 
 | Package | Purpose |
 |---|---|
-| `internal/slim` | Slimproto: discovery, HELO/STAT, `strm`/`audg`/`setd`/`serv`, stream fetch |
-| `internal/decode` | FLAC, PCM (WAV/AIFF/raw), MP3, Ogg Vorbis to 32-bit PCM |
-| `internal/player` | Track queue, per-track buffers, gapless switching, events |
-| `internal/audio` | AudioQueue output (cgo) |
+| `slim` | Slimproto: discovery, HELO/STAT, `strm`/`audg`/`setd`/`serv`, stream fetch |
+| `decode` | FLAC, PCM (WAV/AIFF/raw), MP3, Ogg Vorbis to 32-bit PCM |
+| `player` | Track queue, per-track buffers, gapless switching, events |
+| `audio` | AudioQueue output (cgo) |
 | `internal/lms` | JSON-RPC client for status and commands |
 | `internal/musicd` | musicd REST client: the server's players and their sessions |
 | `internal/macui` | SF Symbol icons and the rendered progress bar (cgo, AppKit) |
+
+The first four packages are importable, for example `github.com/tallica/music-client/slim`,
+so another program can embed the player. They build on macOS with cgo only, because `audio`
+uses AudioQueue.
 
 ## Limitations
 
