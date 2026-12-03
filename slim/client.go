@@ -401,6 +401,7 @@ func (c *Client) runStream(ctx context.Context, st *stream, s *strm, addr netip.
 	f := audio.Format{Rate: dec.Rate(), Channels: dec.Channels()}
 	t := player.NewTrack(f)
 	t.Codec, t.Bits = codecName(s.Format), dec.Bits()
+	t.Gain = s.Value // the strm s replay gain field
 	c.mu.Lock()
 	if ctx.Err() != nil {
 		c.mu.Unlock()

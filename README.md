@@ -16,7 +16,8 @@ buttons back to the server's queue.
   Ogg Vorbis, decoded in pure Go and played bit-perfect at the source sample rate through an AudioQueue.
 - **Gapless:** each stream decodes into its own 20-second buffer. `STMd` asks the server for the next
   track, which then follows without a gap. If the sample rate changes, the output reopens.
-- **Volume:** applies the server's `audg` gain. Unity gain leaves the samples untouched.
+- **Volume:** applies the server's `audg` gain, and each track's ReplayGain from `strm s` on top of
+  it. Unity gain leaves the samples untouched.
 - **Reconnects:** playback continues from the buffers while the control connection is down.
 - **Menu:** the menu bar shows an SF Symbol: a note, or a waveform while playing. The menu shows:
   - the cover art, fetched from the server at 560 px with rounded corners and cached in

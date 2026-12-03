@@ -29,6 +29,8 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
 - Gapless playback with a 20-second buffer per track, reopening the output when the sample rate
   changes.
 - Server volume (`audg`), with unity gain leaving samples untouched.
+- The server's ReplayGain, sent with each track (`strm s`), applied on top of the volume from
+  the first sample of that track, so it switches exactly at a gapless transition.
 - Playback continues from the buffers while the control connection is down.
 - A Control menu that switches the menu to another of musicd's players, such as a WiiM Pro Plus
   over UPnP or Squeezelite. The menu then shows that player's track and sends it the transport,

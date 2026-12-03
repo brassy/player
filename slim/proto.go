@@ -112,9 +112,9 @@ type strm struct {
 	Autostart byte
 	Format    byte
 	PCM       decode.PCMParams
-	Threshold int // KB of input before starting
-	OutThresh int // tenths of a second of output before starting
-	Value     uint32
+	Threshold int            // KB of input before starting
+	OutThresh int            // tenths of a second of output before starting
+	Value     uint32         // t: timestamp, p/u: delay in ms, s: replay gain (16.16, 0 is none)
 	Server    netip.AddrPort // zero address: the control server
 	Request   []byte         // the HTTP request to send, for 's'
 }

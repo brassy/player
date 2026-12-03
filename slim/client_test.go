@@ -178,3 +178,15 @@ func TestGain(t *testing.T) {
 		t.Fatalf("gain %d", g)
 	}
 }
+
+func TestParseStrmReplayGain(t *testing.T) {
+	b := strmStart(9000, "/1.flac")
+	binary.BigEndian.PutUint32(b[14:18], 3<<15) // 1.5
+	s, err := parseStrm(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Cmd != 's' || s.Value != 3<<15 {
+		t.Fatalf("got %+v", s)
+	}
+}

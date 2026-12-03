@@ -29,9 +29,12 @@ const BufferSeconds = 20
 
 // Track is one decoded stream waiting for, or in, the output.
 type Track struct {
-	Format  audio.Format
-	Codec   string // for display: FLAC, MP3, ...
-	Bits    int    // the source's sample size
+	Format audio.Format
+	Codec  string // for display: FLAC, MP3, ...
+	Bits   int    // the source's sample size
+	// Gain is the track's ReplayGain from the server, as a 16.16 fixed-point
+	// factor applied on top of the volume; 0 means none.
+	Gain    uint32
 	buf     *ring
 	played  int64 // frames handed to the output
 	started bool
@@ -220,6 +223,7 @@ func (e *Engine) ensureOutput() {
 // fill is the audio callback: it plays the queued tracks in order.
 func (e *Engine) fill(gen uint64, dst []int32) {
 	n := 0
+	vol := e.gain.Load()
 	e.mu.Lock()
 	if gen == e.gen && e.playing && !e.paused {
 		for n < len(dst) && len(e.tracks) > 0 {
@@ -235,6 +239,7 @@ func (e *Engine) fill(gen uint64, dst []int32) {
 				e.emit(TrackStarted)
 			}
 			k := t.buf.read(dst[n:])
+			scale(dst[n:n+k], trackGain(vol, t.Gain))
 			t.played += int64(k / t.Format.Channels)
 			n += k
 			if k > 0 {
@@ -260,10 +265,25 @@ func (e *Engine) fill(gen uint64, dst []int32) {
 	}
 	e.mu.Unlock()
 	clear(dst[n:])
-	if g := e.gain.Load(); g != 1<<16 {
-		for i, s := range dst[:n] {
-			dst[i] = int32(max(-1<<31, min(int64(s)*g>>16, 1<<31-1)))
-		}
+}
+
+// trackGain combines the volume with a track's ReplayGain, both 16.16 fixed
+// point; a ReplayGain of 0 means none.
+func trackGain(vol int64, rg uint32) int64 {
+	if rg == 0 {
+		return vol
+	}
+	return vol * int64(rg) >> 16
+}
+
+// scale multiplies samples by the 16.16 fixed-point factor g, clipping at full
+// scale; unity gain leaves them untouched.
+func scale(p []int32, g int64) {
+	if g == 1<<16 {
+		return
+	}
+	for i, s := range p {
+		p[i] = int32(max(-1<<31, min(int64(s)*g>>16, 1<<31-1)))
 	}
 }
 
