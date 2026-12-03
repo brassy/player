@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tallica/music-client/decode"
 )
 
 // serverFrame encodes a frame as a server sends it.
@@ -188,5 +190,29 @@ func TestParseStrmReplayGain(t *testing.T) {
 	}
 	if s.Cmd != 's' || s.Value != 3<<15 {
 		t.Fatalf("got %+v", s)
+	}
+}
+
+// A stream started past a WAV or AIFF header carries its format in the strm
+// fields, high sample rates included.
+func TestParseStrmPCM(t *testing.T) {
+	for fields, want := range map[string]decode.PCMParams{
+		"2421": {Bits: 24, Rate: 48000, Channels: 2, Endian: true},
+		"1310": {Bits: 16, Rate: 44100, Channels: 1, Endian: true, BigEndian: true},
+		"3<21": {Bits: 32, Rate: 192000, Channels: 2, Endian: true},
+		"2:20": {Bits: 24, Rate: 88200, Channels: 2, Endian: true, BigEndian: true},
+		"2>21": {Bits: 24, Rate: 384000, Channels: 2, Endian: true},
+		"????": {},
+	} {
+		b := strmStart(9000, "/1.wav")
+		b[2] = 'p'
+		copy(b[3:7], fields)
+		s, err := parseStrm(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.PCM != want {
+			t.Errorf("%s: %+v, want %+v", fields, s.PCM, want)
+		}
 	}
 }

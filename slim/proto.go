@@ -137,6 +137,12 @@ func parseStrm(d []byte) (*strm, error) {
 	return s, nil
 }
 
+// pcmRates are the strm sample rate codes; the ones past '9' are the high rates
+// current servers send.
+var pcmRates = map[byte]int{'0': 11025, '1': 22050, '2': 32000, '3': 44100, '4': 48000,
+	'5': 8000, '6': 12000, '7': 16000, '8': 24000, '9': 96000,
+	':': 88200, ';': 176400, '<': 192000, '=': 352800, '>': 384000}
+
 // pcmParams decodes the strm PCM fields; '?' leaves a field to the stream.
 func pcmParams(size, rate, ch, endian byte) decode.PCMParams {
 	var p decode.PCMParams
@@ -150,9 +156,7 @@ func pcmParams(size, rate, ch, endian byte) decode.PCMParams {
 	case '3':
 		p.Bits = 32
 	}
-	rates := map[byte]int{'0': 11025, '1': 22050, '2': 32000, '3': 44100, '4': 48000,
-		'5': 8000, '6': 12000, '7': 16000, '8': 24000, '9': 96000}
-	p.Rate = rates[rate]
+	p.Rate = pcmRates[rate]
 	switch ch {
 	case '1':
 		p.Channels = 1
