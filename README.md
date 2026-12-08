@@ -95,5 +95,5 @@ music-client is released under the [MIT License](LICENSE).
 
 This is a clean-room implementation, written from the public SlimProto protocol documentation and
 from musicd's own MIT-licensed server. No GPL player or server code was consulted. All dependencies
-are permissively licensed: menuet (MIT), mewkiz/flac (Unlicense), go-mp3 (Apache-2.0) and
-oggvorbis (MIT).
+are permissively licensed: menuet (MIT), mewkiz/flac (Unlicense), go-mp3 (Apache-2.0),
+oggvorbis (MIT) and zerolog (MIT).

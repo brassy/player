@@ -1,10 +1,29 @@
 package player
 
 import (
+	"bytes"
+	"strings"
 	"testing"
+
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 
 	"github.com/tallica/music-client/audio"
 )
+
+// Swaps the global logger, so it must not run in parallel.
+func TestNewEngineDefaultsToGlobalLogger(t *testing.T) {
+	var buf bytes.Buffer
+	saved := log.Logger
+	log.Logger = zerolog.New(&buf)
+	t.Cleanup(func() { log.Logger = saved })
+
+	e := NewEngine()
+	e.Log.Info().Msg("x")
+	if got := buf.String(); !strings.Contains(got, `"component":"player"`) {
+		t.Fatalf("log %q", got)
+	}
+}
 
 // queued makes a closed track holding samples.
 func queued(t *testing.T, f audio.Format, gain uint32, samples ...int32) *Track {
