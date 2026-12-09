@@ -50,7 +50,9 @@ make test   # needs ffmpeg for the fixtures
 make run    # builds "bin/Music Client.app" and opens it
 ```
 
-You can also run `go run . -server 192.168.1.10 -name "Study"`. The flags are saved as preferences.
+You can also run `go run . -server 192.168.1.10 -name "Study"`. The flags are saved as
+preferences, except `-debug`, which logs protocol and output events at debug level for that run
+only. Logs go to stderr, so they show when the binary runs from a terminal.
 The player identifies itself with a random, locally administered MAC address, which is created on
 first run and then kept.
 
@@ -95,5 +97,5 @@ music-client is released under the [MIT License](LICENSE).
 
 This is a clean-room implementation, written from the public SlimProto protocol documentation and
 from musicd's own MIT-licensed server. No GPL player or server code was consulted. All dependencies
-are permissively licensed: menuet (MIT), mewkiz/flac (Unlicense), go-mp3 (Apache-2.0) and
-oggvorbis (MIT).
+are permissively licensed: menuet (MIT), mewkiz/flac (Unlicense), go-mp3 (Apache-2.0),
+oggvorbis (MIT) and zerolog (MIT).

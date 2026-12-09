@@ -47,6 +47,13 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
   the pointer, the times follow, and releasing seeks or sets the volume. Hovering also lightens
   the stretch between the current position and the pointer.
 - `-server` and `-name` flags, saved as preferences.
+- A `-debug` flag logs protocol and output events.
+- `slim.Config.Log` sets the zerolog logger for the player; unset, it uses zerolog's global logger.
+
+### Changed
+
+- Logs go through zerolog as timestamped, levelled lines on stderr, with a component field,
+  instead of the standard `log` package.
 
 ### Fixed
 

@@ -9,7 +9,7 @@ import (
 	"crypto/rand"
 	"flag"
 	"fmt"
-	"log"
+	stdlog "log"
 	"net"
 	"net/netip"
 	"os"
@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/caseymrm/menuet/v2"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 
 	"github.com/tallica/music-client/internal/lms"
 	"github.com/tallica/music-client/internal/musicd"
@@ -38,7 +40,13 @@ const (
 func main() {
 	server := flag.String("server", "", "server host[:port] (default: the saved one, or discovery)")
 	name := flag.String("name", "", "player name (default: the saved one, or the computer name)")
+	debug := flag.Bool("debug", false, "log at debug level (not saved)")
 	flag.Parse()
+
+	logger := newLogger(*debug)
+	log.Logger = logger
+	stdlog.SetFlags(0)
+	stdlog.SetOutput(stdlogWriter{logger.With().Str("component", "menuet").Logger()})
 
 	prefs := menuet.Defaults()
 	if *server != "" {
@@ -47,7 +55,7 @@ func main() {
 	if *name != "" {
 		prefs.SetString(prefName, *name)
 	}
-	cfg := slim.Config{Server: prefs.String(prefServer), Name: prefs.String(prefName), MAC: playerMAC(prefs)}
+	cfg := slim.Config{Server: prefs.String(prefServer), Name: prefs.String(prefName), MAC: playerMAC(prefs), Log: &logger}
 	if cfg.Name == "" {
 		cfg.Name = defaultName()
 	}
@@ -69,6 +77,30 @@ func main() {
 	go u.discover(ctx)
 	u.refresh()
 	app.RunApplication()
+}
+
+// newLogger returns the console logger on stderr, colouring only on a
+// terminal.
+func newLogger(debug bool) zerolog.Logger {
+	level := zerolog.InfoLevel
+	if debug {
+		level = zerolog.DebugLevel
+	}
+	noColor := true
+	if fi, err := os.Stderr.Stat(); err == nil {
+		noColor = fi.Mode()&os.ModeCharDevice == 0
+	}
+	w := zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: "15:04:05.000", NoColor: noColor}
+	return zerolog.New(w).Level(level).With().Timestamp().Logger()
+}
+
+// stdlogWriter sends the standard log package's lines (menuet's) to zerolog
+// at warn level.
+type stdlogWriter struct{ l zerolog.Logger }
+
+func (w stdlogWriter) Write(p []byte) (int, error) {
+	w.l.Warn().Msg(strings.TrimRight(string(p), "\r\n"))
+	return len(p), nil
 }
 
 // playerMAC returns the saved player id, creating a random, locally
@@ -182,7 +214,7 @@ func (u *ui) update(ctx context.Context) {
 		cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		var err error
 		if st, err = c.Status(cctx); err != nil {
-			log.Printf("status: %v", err)
+			log.Warn().Str("component", "app").Err(err).Msg("status failed")
 		}
 		cancel()
 	}
@@ -230,7 +262,7 @@ func (u *ui) command(name string, do func(ctx context.Context, r remote) error) 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := do(ctx, r); err != nil {
-		log.Printf("%s: %v", name, err)
+		log.Error().Str("component", "app").Str("command", name).Err(err).Msg("command failed")
 	}
 	time.Sleep(300 * time.Millisecond)
 	u.update(context.Background())

@@ -2,8 +2,10 @@ package slim
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -13,11 +15,55 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/rs/zerolog"
+
 	"github.com/tallica/music-client/decode"
 )
+
+// logBuf collects log lines written from several goroutines.
+type logBuf struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *logBuf) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+// lines decodes the JSON log lines written so far.
+func (b *logBuf) lines(t *testing.T) []map[string]any {
+	t.Helper()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []map[string]any
+	for _, l := range strings.Split(strings.TrimSpace(b.buf.String()), "\n") {
+		if l == "" {
+			continue
+		}
+		var m map[string]any
+		if err := json.Unmarshal([]byte(l), &m); err != nil {
+			t.Fatalf("log line %q: %v", l, err)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+// findLine returns the first line with message msg, or nil.
+func findLine(lines []map[string]any, msg string) map[string]any {
+	for _, l := range lines {
+		if l["message"] == msg {
+			return l
+		}
+	}
+	return nil
+}
 
 // serverFrame encodes a frame as a server sends it.
 func serverFrame(op string, data []byte) []byte {
@@ -84,7 +130,9 @@ func TestPlayback(t *testing.T) {
 	defer ln.Close()
 
 	retryDelay = 100 * time.Millisecond
-	c := New(Config{Server: ln.Addr().String(), Name: "Test", MAC: net.HardwareAddr{2, 0, 0, 0, 0, 1}})
+	var logs logBuf
+	logger := zerolog.New(&logs).Level(zerolog.DebugLevel)
+	c := New(Config{Server: ln.Addr().String(), Name: "Test", MAC: net.HardwareAddr{2, 0, 0, 0, 0, 1}, Log: &logger})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go c.Run(ctx)
@@ -152,6 +200,26 @@ func TestPlayback(t *testing.T) {
 	want := "STMc STMe STMh STMd STMc STMe STMh STMd STMu"
 	if got != want || starts != 2 {
 		t.Fatalf("events %v; want %s with two STMs", events, want)
+	}
+
+	cancel()
+	lines := logs.lines(t)
+	if l := findLine(lines, "connected"); l == nil || l["level"] != "info" || l["component"] != "slim" {
+		t.Errorf("connected line %v in %v", l, lines)
+	}
+	if l := findLine(lines, "playing"); l == nil || l["rate"] != float64(44100) || l["component"] != "slim" {
+		t.Errorf("playing line %v in %v", l, lines)
+	}
+}
+
+func TestHandleBadStrmLogsWarn(t *testing.T) {
+	var logs logBuf
+	logger := zerolog.New(&logs)
+	c := New(Config{Log: &logger})
+	c.handle("strm", []byte{1})
+	l := findLine(logs.lines(t), "bad strm")
+	if l == nil || l["level"] != "warn" || l["error"] == nil || l["component"] != "slim" {
+		t.Fatalf("bad strm line %v", l)
 	}
 }
 

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net"
 	"net/netip"
 	"strconv"
@@ -14,6 +13,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 
 	"github.com/tallica/music-client/audio"
 	"github.com/tallica/music-client/decode"
@@ -29,6 +31,10 @@ type Config struct {
 	// MAC identifies the player to the server.
 	MAC     net.HardwareAddr
 	MaxRate int
+	// Log is the logger for the client and its engine; nil uses zerolog's
+	// global logger as it is when New runs. Only New reads it: SetConfig
+	// keeps the logger the client has.
+	Log *zerolog.Logger
 }
 
 // Status is the client's state, for display.
@@ -52,6 +58,7 @@ var (
 // Client is a Slimproto player.
 type Client struct {
 	engine *player.Engine
+	log    zerolog.Logger
 	start  time.Time
 	// OnChange is called after the state changes; it must not block.
 	OnChange func()
@@ -80,7 +87,19 @@ func New(cfg Config) *Client {
 	if cfg.MaxRate == 0 {
 		cfg.MaxRate = 192000
 	}
-	return &Client{engine: player.NewEngine(), start: time.Now(), cfg: cfg}
+	base := log.Logger
+	if cfg.Log != nil {
+		base = *cfg.Log
+	}
+	// Both derive from base: a repeated key would be appended, not replaced.
+	e := player.NewEngine()
+	e.Log = base.With().Str("component", "player").Logger()
+	return &Client{
+		engine: e,
+		log:    base.With().Str("component", "slim").Logger(),
+		start:  time.Now(),
+		cfg:    cfg,
+	}
 }
 
 // SetConfig changes the server or name and reconnects.
@@ -134,7 +153,7 @@ func (c *Client) Run(ctx context.Context) {
 		c.conn, c.search = nil, false
 		if err != nil && ctx.Err() == nil {
 			c.err = err.Error()
-			log.Printf("slim: %v", err)
+			c.log.Warn().Err(err).Msg("connection failed")
 		}
 		c.mu.Unlock()
 		c.changed()
@@ -206,7 +225,11 @@ func (c *Client) session(ctx context.Context, srv Server, port int) error {
 	c.conn, c.server, c.err, c.search, c.redirect = conn, srv, "", false, netip.Addr{}
 	cfg := c.cfg
 	c.mu.Unlock()
-	log.Printf("slim: connected to %s", srv)
+	ev := c.log.Info()
+	if srv.Name != "" {
+		ev.Str("server", srv.Name)
+	}
+	ev.Stringer("addr", srv.Addr).Int("port", port).Msg("connected")
 	c.changed()
 
 	if err := c.send("HELO", hello(cfg.MAC, cfg.Name, cfg.MaxRate, c.received.Load())); err != nil {
@@ -261,12 +284,13 @@ func (c *Client) handle(op string, data []byte) {
 	case "strm":
 		s, err := parseStrm(data)
 		if err != nil {
-			log.Printf("slim: %v", err)
+			c.log.Warn().Err(err).Msg("bad strm")
 			return
 		}
 		c.handleStrm(s)
 	case "audg":
 		if g, ok := gain(data); ok {
+			c.log.Debug().Uint32("gain", g).Msg("volume")
 			c.engine.SetGain(g)
 		}
 	case "setd":
@@ -281,7 +305,7 @@ func (c *Client) handle(op string, data []byte) {
 		if len(data) >= 4 {
 			ip := netip.AddrFrom4([4]byte(data[:4]))
 			if ip.IsValid() && !ip.IsUnspecified() && ip != netip.AddrFrom4([4]byte{0, 0, 0, 1}) {
-				log.Printf("slim: server sent us to %s", ip)
+				c.log.Info().Stringer("addr", ip).Msg("redirected")
 				c.mu.Lock()
 				c.redirect = ip
 				conn := c.conn
@@ -295,6 +319,11 @@ func (c *Client) handle(op string, data []byte) {
 }
 
 func (c *Client) handleStrm(s *strm) {
+	ev := c.log.Debug().Str("cmd", string(s.Cmd))
+	if s.Cmd == 's' {
+		ev.Str("format", string(s.Format)).Str("autostart", string(s.Autostart))
+	}
+	ev.Msg("strm")
 	switch s.Cmd {
 	case 't':
 		c.sendStat("STMt", s.Value)
@@ -351,8 +380,11 @@ func (c *Client) startStream(s *strm) {
 			}
 		}
 		c.mu.Unlock()
+		if err == nil && ctx.Err() == nil {
+			c.log.Debug().Uint64("bytes", st.bytes.Load()).Stringer("addr", addr).Msg("stream done")
+		}
 		if err != nil && ctx.Err() == nil {
-			log.Printf("slim: stream: %v", err)
+			c.log.Error().Err(err).Msg("stream failed")
 			c.mu.Lock()
 			c.err = err.Error()
 			c.mu.Unlock()
@@ -409,7 +441,8 @@ func (c *Client) runStream(ctx context.Context, st *stream, s *strm, addr netip.
 	}
 	c.engine.Add(t)
 	c.mu.Unlock()
-	log.Printf("slim: playing %c stream, %d Hz, %d-bit, %d channels", s.Format, f.Rate, dec.Bits(), f.Channels)
+	c.log.Info().Str("format", string(s.Format)).Int("rate", f.Rate).Int("bits", dec.Bits()).
+		Int("channels", f.Channels).Msg("playing")
 
 	// Start once half a second (or what the server asks for) is decoded.
 	need := max(f.Rate/2, s.OutThresh*f.Rate/10)
@@ -482,10 +515,13 @@ func (c *Client) events(ctx context.Context) {
 		case ev := <-c.engine.Events:
 			switch ev {
 			case player.TrackStarted:
+				c.log.Debug().Msg("track started")
 				c.sendStat("STMs", 0)
 			case player.Underrun:
+				c.log.Warn().Msg("underrun")
 				c.sendStat("STMo", 0)
 			case player.Ended:
+				c.log.Debug().Msg("ended")
 				c.sendStat("STMu", 0)
 			}
 			c.changed()

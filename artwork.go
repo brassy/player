@@ -11,7 +11,6 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"io"
-	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -21,6 +20,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/rs/zerolog/log"
 )
 
 // Artwork sizes: the menu shows covers at artSize points, fetched at twice that
@@ -56,7 +57,7 @@ func newArtCache(onChange func()) *artCache {
 		failed:   map[string]time.Time{},
 	}
 	if err := os.MkdirAll(a.dir, 0o755); err != nil {
-		log.Printf("artwork: %v", err)
+		log.Error().Str("component", "artwork").Err(err).Msg("cache dir")
 	}
 	go a.prune()
 	return a
@@ -86,7 +87,7 @@ func (a *artCache) Cover(key, src string) string {
 		delete(a.pending, key)
 		if err != nil {
 			a.failed[key] = time.Now()
-			log.Printf("artwork %s: %v", src, err)
+			log.Warn().Str("component", "artwork").Str("src", src).Err(err).Msg("fetch failed")
 		}
 		a.mu.Unlock()
 		if err == nil && a.onChange != nil {
@@ -127,7 +128,7 @@ func (a *artCache) Placeholder() string {
 	}
 	_ = os.Remove(filepath.Join(a.dir, "placeholder-v1.png")) // the colourful one
 	if err := writePNG(path, rounded(vinyl(artPixels), artPixels/28)); err != nil {
-		log.Printf("artwork: %v", err)
+		log.Error().Str("component", "artwork").Err(err).Msg("placeholder")
 		return ""
 	}
 	return path

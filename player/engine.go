@@ -2,10 +2,12 @@
 package player
 
 import (
-	"log"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 
 	"github.com/tallica/music-client/audio"
 )
@@ -61,6 +63,9 @@ func (t *Track) Buffered() int {
 // Engine owns the audio output and the queue of tracks.
 type Engine struct {
 	Events chan Event
+	// Log is the engine's logger, by default zerolog's global logger with
+	// component=player; set it before the engine is first used.
+	Log zerolog.Logger
 
 	gain atomic.Int64 // 16.16 fixed point
 
@@ -81,7 +86,7 @@ type Engine struct {
 
 // NewEngine creates an idle engine.
 func NewEngine() *Engine {
-	e := &Engine{Events: make(chan Event, 32)}
+	e := &Engine{Events: make(chan Event, 32), Log: log.Logger.With().Str("component", "player").Logger()}
 	e.gain.Store(1 << 16)
 	return e
 }
@@ -130,7 +135,7 @@ func (e *Engine) Resume() {
 	e.ensureOutput()
 	if e.out != nil {
 		if err := e.out.Start(); err != nil {
-			log.Printf("audio: %v", err)
+			e.Log.Error().Err(err).Msg("output start failed")
 		}
 	}
 }
@@ -165,6 +170,7 @@ func (e *Engine) Stop() {
 	if e.out != nil {
 		e.out.Close()
 		e.out = nil
+		e.Log.Debug().Str("reason", "stop").Msg("output closed")
 	}
 }
 
@@ -214,10 +220,11 @@ func (e *Engine) ensureOutput() {
 	// Opening primes the buffers through the callback, which takes e.mu.
 	o, err := audio.Open(f, func(dst []int32) { e.fill(gen, dst) })
 	if err != nil {
-		log.Printf("audio: %v", err)
+		e.Log.Error().Err(err).Msg("output open failed")
 		return
 	}
 	e.out = o
+	e.Log.Debug().Int("rate", f.Rate).Int("channels", f.Channels).Msg("output opened")
 }
 
 // fill is the audio callback: it plays the queued tracks in order.
@@ -230,7 +237,7 @@ func (e *Engine) fill(gen uint64, dst []int32) {
 			t := e.tracks[0]
 			if t.Format != e.outFmt {
 				// The next track needs another output; switch once this one is heard.
-				e.reopenLocked(gen)
+				e.reopenLocked(gen, "format change")
 				break
 			}
 			if !t.started {
@@ -260,7 +267,7 @@ func (e *Engine) fill(gen uint64, dst []int32) {
 			e.ended = true
 			e.playing = false
 			e.emit(Ended)
-			e.reopenLocked(gen)
+			e.reopenLocked(gen, "end of queue")
 		}
 	}
 	e.mu.Unlock()
@@ -288,8 +295,9 @@ func scale(p []int32, g int64) {
 }
 
 // reopenLocked closes the output once what it has queued is heard, and opens
-// one for the next track, if any; e.mu must be held.
-func (e *Engine) reopenLocked(gen uint64) {
+// one for the next track, if any; e.mu must be held. The reason is logged from
+// the goroutine, never from the audio callback.
+func (e *Engine) reopenLocked(gen uint64, reason string) {
 	if e.busy {
 		return
 	}
@@ -311,11 +319,12 @@ func (e *Engine) reopenLocked(gen uint64) {
 		if e.out != nil {
 			e.out.Close()
 			e.out = nil
+			e.Log.Debug().Str("reason", reason).Msg("output closed")
 		}
 		e.ensureOutput()
 		if e.out != nil {
 			if err := e.out.Start(); err != nil {
-				log.Printf("audio: %v", err)
+				e.Log.Error().Err(err).Msg("output start failed")
 			}
 		}
 	}()

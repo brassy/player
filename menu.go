@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"math"
 	"time"
 
 	"github.com/caseymrm/menuet/v2"
+	"github.com/rs/zerolog/log"
 
 	"github.com/tallica/music-client/internal/lms"
 	"github.com/tallica/music-client/internal/macui"
@@ -47,7 +47,7 @@ func registerIcons() {
 	}
 	for _, ic := range icons {
 		if !macui.Symbol(*ic.name, ic.symbol, ic.points, false) {
-			log.Printf("SF Symbol %s unavailable", ic.symbol)
+			log.Warn().Str("component", "menu").Str("symbol", ic.symbol).Str("fallback", ic.fallback).Msg("SF Symbol unavailable")
 			*ic.name = ic.fallback
 		}
 	}
