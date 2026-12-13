@@ -3,7 +3,7 @@ module github.com/tallica/music-client
 go 1.27.4
 
 require (
-	github.com/caseymrm/menuet/v2 v2.18.1-0.20261112150239-d6c8b20fce32
+	github.com/caseymrm/menuet/v2 v2.20.0
 	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/jfreymuth/oggvorbis v1.0.5
 	github.com/mewkiz/flac v1.0.14

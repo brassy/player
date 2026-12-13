@@ -1,7 +1,7 @@
 github.com/caseymrm/askm v1.0.0 h1:Ff5QN5GwuyCzg63++hU1jV+1JVYHYd0sw6KUkVd2GiQ=
 github.com/caseymrm/askm v1.0.0/go.mod h1:raj+vtH8SsGkuSg1/970qaONNyNlIb7zFv2LDVk6j+U=
-github.com/caseymrm/menuet/v2 v2.18.1-0.20261112150239-d6c8b20fce32 h1:IoOkOBR7MfGAAcI0bN67JIvNUQ4EAgPMnFFGJsPQKTQ=
-github.com/caseymrm/menuet/v2 v2.18.1-0.20261112150239-d6c8b20fce32/go.mod h1:fw/xps1icldZXguIGgsokmkVgGd51N1h+X6evRuPv8s=
+github.com/caseymrm/menuet/v2 v2.20.0 h1:YkS+HwMBuwVZwzFQLht463qx02zBVeKTqg4rbsT4WX0=
+github.com/caseymrm/menuet/v2 v2.20.0/go.mod h1:fw/xps1icldZXguIGgsokmkVgGd51N1h+X6evRuPv8s=
 github.com/coreos/go-systemd/v22 v22.5.0/go.mod h1:Y58oyj3AT4RCenI/lSvhwexgC+NSVTIJ3seZv2GcEnc=
 github.com/godbus/dbus/v5 v5.0.4/go.mod h1:xhWf0FNVPg57R7Z0UbKHbJfkEywrmjJnf7w5xrFpKfA=
 github.com/hajimehoshi/go-mp3 v0.3.4 h1:NUP7pBYH8OguP4diaTZ9wJbUbk3tC0KlfzsEpWmYj68=
