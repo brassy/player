@@ -11,7 +11,7 @@ import (
 
 // remote is the player the menu shows and drives: this Mac through the
 // server's JSON-RPC interface, or another of the server's players, such as a
-// WiiM, through musicd's REST API.
+// WiiM, through brassyd's REST API.
 type remote interface {
 	Status(ctx context.Context) (*lms.Status, error)
 	Play(ctx context.Context) error
@@ -54,7 +54,7 @@ func (r rpcRemote) req(ctx context.Context, args ...string) error {
 	return err
 }
 
-// restRemote drives another of musicd's players.
+// restRemote drives another of brassyd's players.
 type restRemote struct {
 	c  *brassy.Client
 	id string

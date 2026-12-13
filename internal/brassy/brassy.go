@@ -1,4 +1,4 @@
-// Package brassy talks to musicd's REST API (/api/v1) to list the players the
+// Package brassy talks to brassyd's REST API (/api/v1) to list the players the
 // server knows, such as a WiiM over UPnP, and to drive their sessions: what
 // they play, the transport buttons and the volume.
 package brassy
@@ -233,15 +233,15 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 			} `json:"error"`
 		}
 		if json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&e) == nil && e.Error.Message != "" {
-			return fmt.Errorf("musicd: %s", e.Error.Message)
+			return fmt.Errorf("brassy: %s", e.Error.Message)
 		}
-		return fmt.Errorf("musicd: %s", resp.Status)
+		return fmt.Errorf("brassy: %s", resp.Status)
 	}
 	if out == nil {
 		return nil
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		return fmt.Errorf("musicd: %w", err)
+		return fmt.Errorf("brassy: %w", err)
 	}
 	return nil
 }

@@ -19,14 +19,14 @@ import (
 // Icons are SF Symbols registered under these names, so menu rows and the menu
 // bar can use them by name; registerIcons falls back to older system images.
 var (
-	iconPlay     = "MusicClientPlay"
-	iconPause    = "MusicClientPause"
-	iconNext     = "MusicClientNext"
-	iconPrevious = "MusicClientPrevious"
-	iconVolume   = "MusicClientVolume"
-	iconMuted    = "MusicClientMuted"
-	iconIdle     = "MusicClientIdle"
-	iconPlaying  = "MusicClientPlaying"
+	iconPlay     = "BrassyMenubarPlay"
+	iconPause    = "BrassyMenubarPause"
+	iconNext     = "BrassyMenubarNext"
+	iconPrevious = "BrassyMenubarPrevious"
+	iconVolume   = "BrassyMenubarVolume"
+	iconMuted    = "BrassyMenubarMuted"
+	iconIdle     = "BrassyMenubarIdle"
+	iconPlaying  = "BrassyMenubarPlaying"
 )
 
 func registerIcons() {

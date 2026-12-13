@@ -74,7 +74,7 @@ func TestClient(t *testing.T) {
 		}
 	}
 
-	if err := c.Next(ctx, "uuid:b"); err == nil || err.Error() != "musicd: device is offline" {
+	if err := c.Next(ctx, "uuid:b"); err == nil || err.Error() != "brassy: device is offline" {
 		t.Errorf("error: %v", err)
 	}
 }

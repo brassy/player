@@ -1,10 +1,12 @@
-# music-client
+# Brassy Player
 
-A macOS menu bar player for Slimproto (Squeezebox protocol) servers, written in Go with
-[menuet](https://github.com/caseymrm/menuet) v2.20.0. It is built for
-[musicd](../music-server), and works like any squeezelite player: the server finds it,
-streams to it and drives it. The menu shows what plays and sends the transport
-buttons back to the server's queue.
+The player engine of [Brassy](https://github.com/brassy/brassy), as a Go library,
+`github.com/brassy/player`: a Slimproto (Squeezebox protocol) player that decodes and plays
+bit-perfect on macOS, and works like any squeezelite player: the server finds it, streams to it
+and drives it. It also ships Brassy Menubar, a macOS menu bar app built on it with
+[menuet](https://github.com/caseymrm/menuet) v2.20.0. The app is made for the Brassy server
+(`brassyd`, also packaged as Brassy.app), shows what plays and sends the transport buttons back
+to the server's queue.
 
 ## Features
 
@@ -20,7 +22,7 @@ buttons back to the server's queue.
 - **Reconnects:** playback continues from the buffers while the control connection is down.
 - **Menu:** the menu bar shows an SF Symbol: a note, or a waveform while playing. The menu shows:
   - the cover art, fetched from the server at 560 px with rounded corners and cached in
-    `~/Library/Caches/music-client/artwork`, or a drawn record when a track has none;
+    `~/Library/Caches/brassy-menubar/artwork`, or a drawn record when a track has none;
   - the title, then "Artist — Album";
   - a progress bar with elapsed and remaining time, drawn with CoreGraphics and CoreText
     (`internal/macui`) so it matches light and dark mode;
@@ -33,18 +35,18 @@ buttons back to the server's queue.
 
   Track info and controls use the server's JSON-RPC interface (`/jsonrpc.js` on the HTTP port
   from the discovery reply).
-- **Remote control:** the Control menu lists the other players musicd knows, such as a WiiM Pro Plus
+- **Remote control:** the Control menu lists the other players brassyd knows, such as a WiiM Pro Plus
   reached over UPnP or its Squeezelite player. Pick one and the menu shows what it plays, with its
-  cover, progress, quality and volume, and the buttons and sliders drive it through musicd's REST API
+  cover, progress, quality and volume, and the buttons and sliders drive it through brassyd's REST API
   (`/api/v1/devices` and `/api/v1/sessions/{id}`). "This Mac" goes back to the built-in player, which
-  keeps playing whatever the server sends it. The choice is saved. This needs musicd: other Slimproto
+  keeps playing whatever the server sends it. The choice is saved. This needs brassyd: other Slimproto
   servers list no players there.
 
 ## Build and run
 
 ```sh
 make test   # needs ffmpeg for the fixtures
-make run    # builds "bin/Music Client.app" and opens it
+make run    # builds "bin/Brassy Menubar.app" and opens it
 ```
 
 You can also run `go run ./cmd/brassy-menubar -server 192.168.1.10 -name "Study"`. The flags
@@ -53,7 +55,7 @@ for that run only. Logs go to stderr, so they show when the binary runs from a t
 The player identifies itself with a random, locally administered MAC address, which is created on
 first run and then kept.
 
-On the musicd side, enable Slimproto with `musicd --slimproto`.
+On the brassyd side, enable Slimproto with `brassyd --slimproto`.
 
 ## Layout
 
@@ -65,7 +67,7 @@ On the musicd side, enable Slimproto with `musicd --slimproto`.
 | `audio` | `audio` | AudioQueue output (cgo) |
 | `cmd/brassy-menubar` | `main` | The menu bar app |
 | `internal/lms` | `lms` | JSON-RPC client for status and commands |
-| `internal/brassy` | `brassy` | musicd REST client: the server's players and their sessions |
+| `internal/brassy` | `brassy` | brassyd REST client: the server's players and their sessions |
 | `internal/macui` | `macui` | SF Symbol icons and the rendered progress bar (cgo, AppKit) |
 
 The first four packages are importable, so another program can embed the player: the engine
@@ -76,7 +78,7 @@ AudioQueue and `decode` uses AudioToolbox for AAC and ALAC.
 ## Limitations
 
 - WMA is not decoded and not announced.
-- An M4A file with its `moov` box after the audio can't be streamed and fails (`STMn`). musicd
+- An M4A file with its `moov` box after the audio can't be streamed and fails (`STMn`). brassyd
   rewrites such files before sending them.
 - A seek within MP3 or Ogg restarts the stream at a byte offset. MP3 resyncs, but Ogg Vorbis
   needs its headers, so seeking in Ogg fails (`STMn`).
@@ -92,9 +94,9 @@ changes under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), which follows
 
 ## Licensing
 
-music-client is released under the [MIT License](LICENSE).
+Brassy Player is released under the [MIT License](LICENSE).
 
 This is a clean-room implementation, written from the public SlimProto protocol documentation and
-from musicd's own MIT-licensed server. No GPL player or server code was consulted. All dependencies
+from brassyd's own MIT-licensed server. No GPL player or server code was consulted. All dependencies
 are permissively licensed: menuet (MIT), mewkiz/flac (Unlicense), go-mp3 (Apache-2.0),
 oggvorbis (MIT) and zerolog (MIT).

@@ -235,9 +235,9 @@ func TestStat(t *testing.T) {
 }
 
 func TestParseDiscovery(t *testing.T) {
-	reply := []byte("ENAME\x06musicdJSON\x048080IPAD\x0c192.168.1.10")
+	reply := []byte("ENAME\x06BrassyJSON\x048080IPAD\x0c192.168.1.10")
 	s, ok := parseDiscovery(reply, netip.MustParseAddr("10.0.0.1"))
-	if !ok || s.Name != "musicd" || s.JSONPort != 8080 || s.Addr.String() != "192.168.1.10" {
+	if !ok || s.Name != "Brassy" || s.JSONPort != 8080 || s.Addr.String() != "192.168.1.10" {
 		t.Fatalf("got %+v", s)
 	}
 }

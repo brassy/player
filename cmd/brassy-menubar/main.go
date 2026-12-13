@@ -1,5 +1,5 @@
-// Command music-client is a macOS menu bar player for Slimproto (Squeezebox
-// protocol) servers such as musicd: the server streams to it like to any
+// Command brassy-menubar is a macOS menu bar player for Slimproto (Squeezebox
+// protocol) servers such as brassyd: the server streams to it like to any
 // squeezelite player, and the menu shows what plays and drives the server's
 // queue.
 package main
@@ -27,7 +27,7 @@ import (
 	"github.com/brassy/player/slim"
 )
 
-const appName = "Music Client"
+const appName = "Brassy Menubar"
 
 // Preference keys.
 const (
@@ -66,7 +66,7 @@ func main() {
 
 	app := menuet.App()
 	app.Name = appName
-	app.Label = "com.github.tallica.music-client"
+	app.Label = "io.github.brassy.menubar"
 	app.Children = u.menu
 	app.HideStartup()
 	registerIcons()
@@ -156,7 +156,7 @@ func (u *ui) remote() remote {
 	return restRemote{brassy.New(base), target}
 }
 
-// selfID is this Mac's device id on musicd.
+// selfID is this Mac's device id on brassyd.
 func (u *ui) selfID() string { return "slimproto:" + u.client.MAC() }
 
 // targetDevice is the controlled player as the server lists it, if it is

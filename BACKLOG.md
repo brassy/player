@@ -14,7 +14,7 @@ A native `NSMenuItem` always closes the menu when clicked, so this needs a custo
   insets of `MenuetLabelView` and a hover highlight like `MenuetImageView`'s, plus its icon and
   checkmark. A click fires the action without `cancelTracking`, as positional `Image` rows already
   do.
-- **music-client:** set `KeepOpen` on the transport rows, Mute and the Control picks. Rows that open
+- **brassy-menubar:** set `KeepOpen` on the transport rows, Mute and the Control picks. Rows that open
   a submenu (Server, Control) stay native. Rows that open a dialog ("Other…", Player Name) keep
   closing the menu.
 - **Costs:** custom rows lose native keyboard navigation (arrow keys and Return) unless the view

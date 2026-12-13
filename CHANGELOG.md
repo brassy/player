@@ -34,10 +34,10 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
 - The server's ReplayGain, sent with each track (`strm s`), applied on top of the volume from
   the first sample of that track, so it switches exactly at a gapless transition.
 - Playback continues from the buffers while the control connection is down.
-- A Control menu that switches the menu to another of musicd's players, such as a WiiM Pro Plus
+- A Control menu that switches the menu to another of brassyd's players, such as a WiiM Pro Plus
   over UPnP or Squeezelite. The menu then shows that player's track and sends it the transport,
-  seek and volume commands through musicd's REST API.
-- Menu bar app with cover art (cached in `~/Library/Caches/music-client/artwork`), title,
+  seek and volume commands through brassyd's REST API.
+- Menu bar app with cover art (cached in `~/Library/Caches/brassy-menubar/artwork`), title,
   artist and album, a progress bar with elapsed and remaining time, a quality line, transport
   and volume controls, a server picker and a player name.
 - Click the progress bar to seek, with a knob and the times previewing the spot under the pointer
@@ -54,6 +54,8 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
 
 - **Breaking:** the module is now `github.com/brassy/player`; the player engine is the root
   package, and the menu-bar app moved to `cmd/brassy-menubar`.
+- **Breaking:** the menu-bar app is now Brassy Menubar (`io.github.brassy.menubar`); its saved
+  server, name, player identity and artwork cache start fresh.
 - Logs go through zerolog as timestamped, levelled lines on stderr, with a component field,
   instead of the standard `log` package.
 
@@ -62,4 +64,4 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
 - Raw PCM at 88.2, 176.4, 192, 352.8 and 384 kHz, as a server sends after seeking in a WAV or
   AIFF file, plays at its real rate.
 
-[Unreleased]: https://github.com/tallica/music-client/commits/master
+[Unreleased]: https://github.com/brassy/player/commits/master

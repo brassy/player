@@ -3,7 +3,7 @@
 // asks for and reports what the output does.
 //
 // The wire formats come from the public SlimProto protocol documentation and
-// from musicd's own server implementation; no GPL player code was consulted.
+// from brassyd's own server implementation; no GPL player code was consulted.
 package slim
 
 import (
