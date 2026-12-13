@@ -15,8 +15,8 @@ to the server's queue.
   Ogg Vorbis, decoded in pure Go, and AAC (ADTS and M4A, HE-AAC included) and ALAC, decoded with
   AudioToolbox. All play bit-perfect at the source sample rate through an AudioQueue. The encoder
   delay in M4A files is trimmed, so AAC plays gaplessly too.
-- **Gapless:** each stream decodes into its own 20-second buffer. `STMd` asks the server for the next
-  track, which then follows without a gap. If the sample rate changes, the output reopens.
+- **Gapless:** each stream decodes into its own 20-second buffer. `STMd` asks the server for the
+  next track, which then follows without a gap. If the sample rate changes, the output reopens.
 - **Volume:** applies the server's `audg` gain, and each track's ReplayGain from `strm s` on top of
   it. Unity gain leaves the samples untouched.
 - **Reconnects:** playback continues from the buffers while the control connection is down.
@@ -35,18 +35,21 @@ to the server's queue.
 
   Track info and controls use the server's JSON-RPC interface (`/jsonrpc.js` on the HTTP port
   from the discovery reply).
-- **Remote control:** the Control menu lists the other players brassyd knows, such as a WiiM Pro Plus
-  reached over UPnP or its Squeezelite player. Pick one and the menu shows what it plays, with its
-  cover, progress, quality and volume, and the buttons and sliders drive it through brassyd's REST API
-  (`/api/v1/devices` and `/api/v1/sessions/{id}`). "This Mac" goes back to the built-in player, which
-  keeps playing whatever the server sends it. The choice is saved. This needs brassyd: other Slimproto
-  servers list no players there.
+- **Remote control:** the Control menu lists the other players brassyd knows, such as a WiiM Pro
+  Plus reached over UPnP or its Squeezelite player. Pick one and the menu shows what it plays,
+  with its cover, progress, quality and volume, and the buttons and sliders drive it through
+  brassyd's REST API (`/api/v1/devices` and `/api/v1/sessions/{id}`). "This Mac" goes back to the
+  built-in player, which keeps playing whatever the server sends it. The choice is saved. This
+  needs brassyd: other Slimproto servers list no players there.
 
 ## Build and run
 
 ```sh
-make test   # needs ffmpeg for the fixtures
-make run    # builds "bin/Brassy Menubar.app" and opens it
+make build  # builds bin/brassy-menubar
+make app    # builds the "bin/Brassy Menubar.app" bundle
+make run    # builds the app and opens it
+make test   # tests with -race; those that need ffmpeg skip without it
+make clean  # removes bin/
 ```
 
 You can also run `go run ./cmd/brassy-menubar -server 192.168.1.10 -name "Study"`. The flags
