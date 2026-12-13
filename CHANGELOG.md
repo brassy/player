@@ -20,6 +20,8 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-13
+
 ### Added
 
 - Slimproto player that finds servers by UDP broadcast on port 3483, or connects to a fixed
@@ -64,4 +66,5 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
 - Raw PCM at 88.2, 176.4, 192, 352.8 and 384 kHz, as a server sends after seeking in a WAV or
   AIFF file, plays at its real rate.
 
-[Unreleased]: https://github.com/brassy/player/commits/master
+[Unreleased]: https://github.com/brassy/player/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/brassy/player/releases/tag/v0.1.0
