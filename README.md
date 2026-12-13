@@ -47,9 +47,9 @@ make test   # needs ffmpeg for the fixtures
 make run    # builds "bin/Music Client.app" and opens it
 ```
 
-You can also run `go run . -server 192.168.1.10 -name "Study"`. The flags are saved as
-preferences, except `-debug`, which logs protocol and output events at debug level for that run
-only. Logs go to stderr, so they show when the binary runs from a terminal.
+You can also run `go run ./cmd/brassy-menubar -server 192.168.1.10 -name "Study"`. The flags
+are saved as preferences, except `-debug`, which logs protocol and output events at debug level
+for that run only. Logs go to stderr, so they show when the binary runs from a terminal.
 The player identifies itself with a random, locally administered MAC address, which is created on
 first run and then kept.
 
@@ -57,19 +57,21 @@ On the musicd side, enable Slimproto with `musicd --slimproto`.
 
 ## Layout
 
-| Package | Purpose |
-|---|---|
-| `slim` | Slimproto: discovery, HELO/STAT, `strm`/`audg`/`setd`/`serv`, stream fetch |
-| `decode` | FLAC, PCM (WAV/AIFF/raw), MP3, Ogg Vorbis (pure Go), AAC and ALAC (AudioToolbox, cgo) to 32-bit PCM |
-| `player` | Track queue, per-track buffers, gapless switching, events |
-| `audio` | AudioQueue output (cgo) |
-| `internal/lms` | JSON-RPC client for status and commands |
-| `internal/musicd` | musicd REST client: the server's players and their sessions |
-| `internal/macui` | SF Symbol icons and the rendered progress bar (cgo, AppKit) |
+| Path | Package | Purpose |
+|---|---|---|
+| `/` | `player` | Track queue, per-track buffers, gapless switching, events |
+| `slim` | `slim` | Slimproto: discovery, HELO/STAT, `strm`/`audg`/`setd`/`serv`, stream fetch |
+| `decode` | `decode` | FLAC, PCM (WAV/AIFF/raw), MP3, Ogg Vorbis (pure Go), AAC and ALAC (AudioToolbox, cgo) to 32-bit PCM |
+| `audio` | `audio` | AudioQueue output (cgo) |
+| `cmd/brassy-menubar` | `main` | The menu bar app |
+| `internal/lms` | `lms` | JSON-RPC client for status and commands |
+| `internal/brassy` | `brassy` | musicd REST client: the server's players and their sessions |
+| `internal/macui` | `macui` | SF Symbol icons and the rendered progress bar (cgo, AppKit) |
 
-The first four packages are importable, for example `github.com/tallica/music-client/slim`,
-so another program can embed the player. They build on macOS with cgo only, because `audio`
-uses AudioQueue and `decode` uses AudioToolbox for AAC and ALAC.
+The first four packages are importable, so another program can embed the player: the engine
+is the module root, `github.com/brassy/player`, and the others sit under it, such as
+`github.com/brassy/player/slim`. They build on macOS with cgo only, because `audio` uses
+AudioQueue and `decode` uses AudioToolbox for AAC and ALAC.
 
 ## Limitations
 

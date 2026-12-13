@@ -6,7 +6,7 @@ ID       := com.github.tallica.music-client
 .PHONY: build test app run clean
 
 build:
-	go build -o bin/$(BIN) .
+	go build -o bin/$(BIN) ./cmd/brassy-menubar
 
 test:
 	go test -race ./...

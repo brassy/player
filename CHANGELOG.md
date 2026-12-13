@@ -52,6 +52,8 @@ Security fixes go under Security and deprecations under Deprecated, whatever the
 
 ### Changed
 
+- **Breaking:** the module is now `github.com/brassy/player`; the player engine is the root
+  package, and the menu-bar app moved to `cmd/brassy-menubar`.
 - Logs go through zerolog as timestamped, levelled lines on stderr, with a component field,
   instead of the standard `log` package.
 

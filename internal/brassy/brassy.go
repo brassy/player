@@ -1,7 +1,7 @@
-// Package musicd talks to musicd's REST API (/api/v1) to list the players the
+// Package brassy talks to musicd's REST API (/api/v1) to list the players the
 // server knows, such as a WiiM over UPnP, and to drive their sessions: what
 // they play, the transport buttons and the volume.
-package musicd
+package brassy
 
 import (
 	"bytes"
@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tallica/music-client/internal/lms"
+	"github.com/brassy/player/internal/lms"
 )
 
 // Client sends requests to one server.

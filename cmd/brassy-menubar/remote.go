@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/tallica/music-client/internal/lms"
-	"github.com/tallica/music-client/internal/musicd"
+	"github.com/brassy/player/internal/brassy"
+	"github.com/brassy/player/internal/lms"
 )
 
 // remote is the player the menu shows and drives: this Mac through the
@@ -56,7 +56,7 @@ func (r rpcRemote) req(ctx context.Context, args ...string) error {
 
 // restRemote drives another of musicd's players.
 type restRemote struct {
-	c  *musicd.Client
+	c  *brassy.Client
 	id string
 }
 

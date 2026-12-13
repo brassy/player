@@ -1,4 +1,4 @@
-module github.com/tallica/music-client
+module github.com/brassy/player
 
 go 1.27.4
 

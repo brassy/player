@@ -22,9 +22,9 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/tallica/music-client/internal/lms"
-	"github.com/tallica/music-client/internal/musicd"
-	"github.com/tallica/music-client/slim"
+	"github.com/brassy/player/internal/brassy"
+	"github.com/brassy/player/internal/lms"
+	"github.com/brassy/player/slim"
 )
 
 const appName = "Music Client"
@@ -136,7 +136,7 @@ type ui struct {
 	// target is the device id of the player the menu controls, or "" for this
 	// Mac. devices are the server's other players, listed when devicesAt.
 	target    string
-	devices   []musicd.Device
+	devices   []brassy.Device
 	devicesAt time.Time
 	devErr    string
 }
@@ -153,7 +153,7 @@ func (u *ui) remote() remote {
 	if target == "" {
 		return rpcRemote{lms.New(strings.TrimPrefix(base, "http://"), u.client.MAC())}
 	}
-	return restRemote{musicd.New(base), target}
+	return restRemote{brassy.New(base), target}
 }
 
 // selfID is this Mac's device id on musicd.
@@ -161,7 +161,7 @@ func (u *ui) selfID() string { return "slimproto:" + u.client.MAC() }
 
 // targetDevice is the controlled player as the server lists it, if it is
 // another player and listed.
-func (u *ui) targetDevice() (musicd.Device, bool) {
+func (u *ui) targetDevice() (brassy.Device, bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	for _, d := range u.devices {
@@ -169,7 +169,7 @@ func (u *ui) targetDevice() (musicd.Device, bool) {
 			return d, true
 		}
 	}
-	return musicd.Device{}, false
+	return brassy.Device{}, false
 }
 
 // setTarget makes the menu control the player with this device id, or this
@@ -235,10 +235,10 @@ func (u *ui) listDevices(ctx context.Context) {
 		return
 	}
 	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	devs, err := musicd.New(base).Devices(cctx)
+	devs, err := brassy.New(base).Devices(cctx)
 	cancel()
 	self := u.selfID()
-	var others []musicd.Device
+	var others []brassy.Device
 	for _, d := range devs {
 		if d.ID != self {
 			others = append(others, d)

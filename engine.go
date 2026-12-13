@@ -9,7 +9,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/tallica/music-client/audio"
+	"github.com/brassy/player/audio"
 )
 
 // Event is something the output did, reported to the server as a STAT.

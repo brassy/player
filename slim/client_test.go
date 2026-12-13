@@ -21,7 +21,7 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/tallica/music-client/decode"
+	"github.com/brassy/player/decode"
 )
 
 // logBuf collects log lines written from several goroutines.
