@@ -1,12 +1,12 @@
-APP      := Music Client
-BIN      := music-client
+APP      := Brassy Menubar
+BIN      := brassy-menubar
 BUNDLE   := bin/$(APP).app
-ID       := com.github.tallica.music-client
+ID       := io.github.brassy.menubar
 
 .PHONY: build test app run clean
 
 build:
-	go build -o bin/$(BIN) .
+	go build -trimpath -o bin/$(BIN) ./cmd/brassy-menubar
 
 test:
 	go test -race ./...
@@ -24,7 +24,7 @@ app: build
 	  '<key>CFBundleName</key><string>$(APP)</string>' \
 	  '<key>CFBundlePackageType</key><string>APPL</string>' \
 	  '<key>LSUIElement</key><true/>' \
-	  '<key>NSLocalNetworkUsageDescription</key><string>Finds and plays from music servers on your network.</string>' \
+	  '<key>NSLocalNetworkUsageDescription</key><string>Finds and plays from Brassy and other Slimproto servers on your network.</string>' \
 	  '</dict></plist>' > "$(BUNDLE)/Contents/Info.plist"
 
 run: app

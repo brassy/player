@@ -50,7 +50,7 @@ func newArtCache(onChange func()) *artCache {
 		base = os.TempDir()
 	}
 	a := &artCache{
-		dir:      filepath.Join(base, "music-client", "artwork"),
+		dir:      filepath.Join(base, "brassy-menubar", "artwork"),
 		http:     &http.Client{Timeout: 10 * time.Second},
 		onChange: onChange,
 		pending:  map[string]bool{},

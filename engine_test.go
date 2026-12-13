@@ -8,7 +8,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/tallica/music-client/audio"
+	"github.com/brassy/player/audio"
 )
 
 // Swaps the global logger, so it must not run in parallel.

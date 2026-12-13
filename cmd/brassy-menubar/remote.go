@@ -5,13 +5,13 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/tallica/music-client/internal/lms"
-	"github.com/tallica/music-client/internal/musicd"
+	"github.com/brassy/player/internal/brassy"
+	"github.com/brassy/player/internal/lms"
 )
 
 // remote is the player the menu shows and drives: this Mac through the
 // server's JSON-RPC interface, or another of the server's players, such as a
-// WiiM, through musicd's REST API.
+// WiiM, through brassyd's REST API.
 type remote interface {
 	Status(ctx context.Context) (*lms.Status, error)
 	Play(ctx context.Context) error
@@ -54,9 +54,9 @@ func (r rpcRemote) req(ctx context.Context, args ...string) error {
 	return err
 }
 
-// restRemote drives another of musicd's players.
+// restRemote drives another of brassyd's players.
 type restRemote struct {
-	c  *musicd.Client
+	c  *brassy.Client
 	id string
 }
 

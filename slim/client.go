@@ -17,9 +17,9 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/tallica/music-client/audio"
-	"github.com/tallica/music-client/decode"
-	"github.com/tallica/music-client/player"
+	"github.com/brassy/player"
+	"github.com/brassy/player/audio"
+	"github.com/brassy/player/decode"
 )
 
 // Config is what the client connects as and to.

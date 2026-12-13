@@ -37,10 +37,10 @@ func TestProgress(t *testing.T) {
 }
 
 func TestSymbol(t *testing.T) {
-	if !Symbol("MusicClientTestPlay", "play.fill", 13, false) {
+	if !Symbol("BrassyMenubarTestPlay", "play.fill", 13, false) {
 		t.Fatal("play.fill not found")
 	}
-	if Symbol("MusicClientTestNone", "no.such.symbol.here", 13, false) {
+	if Symbol("BrassyMenubarTestNone", "no.such.symbol.here", 13, false) {
 		t.Fatal("unknown symbol registered")
 	}
 }

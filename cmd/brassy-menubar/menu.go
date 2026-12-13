@@ -9,24 +9,24 @@ import (
 	"github.com/caseymrm/menuet/v2"
 	"github.com/rs/zerolog/log"
 
-	"github.com/tallica/music-client/internal/lms"
-	"github.com/tallica/music-client/internal/macui"
-	"github.com/tallica/music-client/internal/musicd"
-	"github.com/tallica/music-client/player"
-	"github.com/tallica/music-client/slim"
+	"github.com/brassy/player"
+	"github.com/brassy/player/internal/brassy"
+	"github.com/brassy/player/internal/lms"
+	"github.com/brassy/player/internal/macui"
+	"github.com/brassy/player/slim"
 )
 
 // Icons are SF Symbols registered under these names, so menu rows and the menu
 // bar can use them by name; registerIcons falls back to older system images.
 var (
-	iconPlay     = "MusicClientPlay"
-	iconPause    = "MusicClientPause"
-	iconNext     = "MusicClientNext"
-	iconPrevious = "MusicClientPrevious"
-	iconVolume   = "MusicClientVolume"
-	iconMuted    = "MusicClientMuted"
-	iconIdle     = "MusicClientIdle"
-	iconPlaying  = "MusicClientPlaying"
+	iconPlay     = "BrassyMenubarPlay"
+	iconPause    = "BrassyMenubarPause"
+	iconNext     = "BrassyMenubarNext"
+	iconPrevious = "BrassyMenubarPrevious"
+	iconVolume   = "BrassyMenubarVolume"
+	iconMuted    = "BrassyMenubarMuted"
+	iconIdle     = "BrassyMenubarIdle"
+	iconPlaying  = "BrassyMenubarPlaying"
 )
 
 func registerIcons() {
@@ -376,7 +376,7 @@ func (u *ui) action(name string, do func(remote, context.Context) error) func() 
 }
 
 // targetName is the controlled player's name for the Control row.
-func targetName(target string, devices []musicd.Device) string {
+func targetName(target string, devices []brassy.Device) string {
 	if target == "" {
 		return "This Mac"
 	}
@@ -390,7 +390,7 @@ func targetName(target string, devices []musicd.Device) string {
 
 // controlMenu picks the player the menu shows and drives: this Mac, or
 // another of the server's players, such as a WiiM.
-func (u *ui) controlMenu(target string, devices []musicd.Device, devErr string) []menuet.MenuItem {
+func (u *ui) controlMenu(target string, devices []brassy.Device, devErr string) []menuet.MenuItem {
 	items := []menuet.MenuItem{
 		menuet.Regular{Text: "This Mac", State: target == "", Clicked: func() { u.setTarget("") }},
 	}
