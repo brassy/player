@@ -13,6 +13,11 @@ get an entry.
 
 ## [Unreleased]
 
+### Added
+
+- `-version` prints the menu bar app's version, commit and build date, and
+  exits.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

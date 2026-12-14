@@ -24,6 +24,7 @@ import (
 
 	"github.com/brassy/player/internal/brassy"
 	"github.com/brassy/player/internal/lms"
+	"github.com/brassy/player/internal/version"
 	"github.com/brassy/player/slim"
 )
 
@@ -41,7 +42,13 @@ func main() {
 	server := flag.String("server", "", "server host[:port] (default: the saved one, or discovery)")
 	name := flag.String("name", "", "player name (default: the saved one, or the computer name)")
 	debug := flag.Bool("debug", false, "log at debug level (not saved)")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println(version.String())
+		return
+	}
 
 	logger := newLogger(*debug)
 	log.Logger = logger

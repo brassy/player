@@ -65,9 +65,10 @@ make run    # builds the app and opens it
 You can also run
 `go run ./cmd/brassy-menubar -server 192.168.1.10 -name "Study"`. The flags are
 saved as preferences, except `-debug`, which logs protocol and output events at
-debug level for that run only. Logs go to stderr, so they show when the binary
-runs from a terminal. The player identifies itself with a random, locally
-administered MAC address, which is created on first run and then kept.
+debug level for that run only, and `-version`, which prints the version and
+exits. Logs go to stderr, so they show when the binary runs from a terminal. The
+player identifies itself with a random, locally administered MAC address, which
+is created on first run and then kept.
 
 On the brassyd side, enable Slimproto with `brassyd --slimproto`.
 
