@@ -18,6 +18,11 @@ get an entry.
 - `-version` prints the menu bar app's version, commit and build date, and
   exits.
 
+### Security
+
+- Built with Go 1.27.5, which fixes two excessive-CPU vulnerabilities in
+  `net/http` (GO-2026-7051, GO-2026-7052).
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
