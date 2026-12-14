@@ -25,8 +25,10 @@ func TestClient(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"state": "playing", "index": 2, "positionMs": 10000, "positionAt": at, "durationMs": 200000,
 				"volume": 40, "muted": true, "queueLength": 9,
-				"track": map[string]any{"title": "Song", "artist": "Band", "album": "Record", "codec": "flac",
-					"sampleRate": 96000, "bitDepth": 24, "genres": []string{"Jazz"}, "artwork": map[string]any{"id": 7}},
+				"track": map[string]any{
+					"title": "Song", "artist": "Band", "album": "Record", "codec": "flac",
+					"sampleRate": 96000, "bitDepth": 24, "genres": []string{"Jazz"}, "artwork": map[string]any{"id": 7},
+				},
 			})
 		case "/api/v1/sessions/uuid:b/next":
 			w.WriteHeader(http.StatusConflict)

@@ -30,9 +30,12 @@ type rpcRemote struct{ c *lms.Client }
 func (r rpcRemote) Status(ctx context.Context) (*lms.Status, error) { return r.c.Status(ctx) }
 func (r rpcRemote) Play(ctx context.Context) error                  { return r.req(ctx, "play") }
 func (r rpcRemote) Pause(ctx context.Context) error                 { return r.req(ctx, "pause", "1") }
-func (r rpcRemote) Resume(ctx context.Context) error                { return r.req(ctx, "pause", "0") }
-func (r rpcRemote) Next(ctx context.Context) error                  { return r.req(ctx, "button", "fwd") }
-func (r rpcRemote) Previous(ctx context.Context) error              { return r.req(ctx, "button", "rew") }
+
+func (r rpcRemote) Resume(ctx context.Context) error { return r.req(ctx, "pause", "0") }
+
+func (r rpcRemote) Next(ctx context.Context) error { return r.req(ctx, "button", "fwd") }
+
+func (r rpcRemote) Previous(ctx context.Context) error { return r.req(ctx, "button", "rew") }
 
 func (r rpcRemote) Seek(ctx context.Context, pos time.Duration) error {
 	return r.req(ctx, "time", strconv.FormatFloat(pos.Seconds(), 'f', 1, 64))
@@ -72,4 +75,5 @@ func (r restRemote) Seek(ctx context.Context, pos time.Duration) error {
 }
 
 func (r restRemote) SetVolume(ctx context.Context, v int) error { return r.c.SetVolume(ctx, r.id, v) }
+
 func (r restRemote) SetMute(ctx context.Context, on bool) error { return r.c.SetMute(ctx, r.id, on) }

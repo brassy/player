@@ -42,7 +42,7 @@ func (b *logBuf) lines(t *testing.T) []map[string]any {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	var out []map[string]any
-	for _, l := range strings.Split(strings.TrimSpace(b.buf.String()), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(b.buf.String()), "\n") {
 		if l == "" {
 			continue
 		}
@@ -84,11 +84,12 @@ func readClientFrame(r io.Reader) (string, []byte, error) {
 }
 
 func strmStart(httpPort uint16, path string) []byte {
-	b := make([]byte, 24)
+	req := "GET " + path + " HTTP/1.0\r\n\r\n"
+	b := make([]byte, 24, 24+len(req))
 	b[0], b[1], b[2] = 's', '1', 'f'
 	copy(b[3:7], "????")
 	binary.BigEndian.PutUint16(b[18:20], httpPort)
-	return append(b, "GET "+path+" HTTP/1.0\r\n\r\n"...)
+	return append(b, req...)
 }
 
 func sineFLAC(t *testing.T, seconds string) []byte {
@@ -224,8 +225,10 @@ func TestHandleBadStrmLogsWarn(t *testing.T) {
 }
 
 func TestStat(t *testing.T) {
-	b := stat{Event: "STMt", BytesReceived: 1 << 33, Jiffies: 7, OutputSize: 100, OutputFullness: 50,
-		ElapsedMS: 12345, Timestamp: 99}.encode()
+	b := stat{
+		Event: "STMt", BytesReceived: 1 << 33, Jiffies: 7, OutputSize: 100, OutputFullness: 50,
+		ElapsedMS: 12345, Timestamp: 99,
+	}.encode()
 	be := binary.BigEndian
 	if len(b) != 53 || string(b[:4]) != "STMt" || be.Uint64(b[15:23]) != 1<<33 || be.Uint32(b[25:29]) != 7 ||
 		be.Uint32(b[33:37]) != 50 || be.Uint32(b[37:41]) != 12 || be.Uint32(b[43:47]) != 12345 ||

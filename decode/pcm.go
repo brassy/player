@@ -73,6 +73,7 @@ func (d *pcmDecoder) Rate() int     { return d.rate }
 func (d *pcmDecoder) Channels() int { return d.ch }
 func (d *pcmDecoder) Bits() int     { return d.bits }
 
+//nolint:gocognit // one loop per sample width, inline on the hot path
 func (d *pcmDecoder) Next() ([]int32, error) {
 	n, err := io.ReadFull(d.r, d.raw)
 	frame := d.ch * d.bits / 8
@@ -185,6 +186,8 @@ func parseWAV(r io.Reader) (*pcmDecoder, error) {
 }
 
 // parseAIFF reads the IFF chunks up to the sound data.
+//
+//nolint:gocognit // a format walk with one branch per chunk type; split up it reads worse
 func parseAIFF(r io.Reader) (*pcmDecoder, error) {
 	head := make([]byte, 12)
 	if _, err := io.ReadFull(r, head); err != nil {

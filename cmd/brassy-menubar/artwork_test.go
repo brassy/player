@@ -58,8 +58,10 @@ func TestArtCache(t *testing.T) {
 	defer srv.Close()
 
 	changed := make(chan struct{}, 1)
-	a := &artCache{dir: t.TempDir(), http: srv.Client(), pending: map[string]bool{}, failed: map[string]time.Time{},
-		onChange: func() { changed <- struct{}{} }}
+	a := &artCache{
+		dir: t.TempDir(), http: srv.Client(), pending: map[string]bool{}, failed: map[string]time.Time{},
+		onChange: func() { changed <- struct{}{} },
+	}
 	if p := a.Cover("k", srv.URL); p != "" {
 		t.Fatalf("cover ready before fetching: %s", p)
 	}

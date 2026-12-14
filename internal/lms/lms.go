@@ -21,8 +21,10 @@ type Client struct {
 
 // New creates a client for the server at host:port.
 func New(hostport, player string) *Client {
-	return &Client{URL: "http://" + hostport + "/jsonrpc.js", Player: player,
-		HTTP: &http.Client{Timeout: 5 * time.Second}}
+	return &Client{
+		URL: "http://" + hostport + "/jsonrpc.js", Player: player,
+		HTTP: &http.Client{Timeout: 5 * time.Second},
+	}
 }
 
 // Request runs a command and returns its result.

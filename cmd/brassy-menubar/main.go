@@ -55,7 +55,12 @@ func main() {
 	if *name != "" {
 		prefs.SetString(prefName, *name)
 	}
-	cfg := slim.Config{Server: prefs.String(prefServer), Name: prefs.String(prefName), MAC: playerMAC(prefs), Log: &logger}
+	cfg := slim.Config{
+		Server: prefs.String(prefServer),
+		Name:   prefs.String(prefName),
+		MAC:    playerMAC(prefs),
+		Log:    &logger,
+	}
 	if cfg.Name == "" {
 		cfg.Name = defaultName()
 	}

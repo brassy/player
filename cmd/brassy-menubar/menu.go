@@ -47,7 +47,11 @@ func registerIcons() {
 	}
 	for _, ic := range icons {
 		if !macui.Symbol(*ic.name, ic.symbol, ic.points, false) {
-			log.Warn().Str("component", "menu").Str("symbol", ic.symbol).Str("fallback", ic.fallback).Msg("SF Symbol unavailable")
+			log.Warn().
+				Str("component", "menu").
+				Str("symbol", ic.symbol).
+				Str("fallback", ic.fallback).
+				Msg("SF Symbol unavailable")
 			*ic.name = ic.fallback
 		}
 	}
@@ -111,8 +115,10 @@ func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
 		)
 	}
 
-	items = append(items, menuet.Regular{Text: truncate(now.Title, 42), FontSize: 14,
-		FontWeight: menuet.WeightSemibold, Static: true})
+	items = append(items, menuet.Regular{
+		Text: truncate(now.Title, 42), FontSize: 14,
+		FontWeight: menuet.WeightSemibold, Static: true,
+	})
 	if by := byLine(now); by != "" {
 		items = append(items, menuet.Regular{Text: by, FontSize: 13, Color: menuet.LabelSecondary, Static: true})
 	}
@@ -153,7 +159,12 @@ func (u *ui) nowPlaying(now *lms.Status, st slim.Status) []menuet.MenuItem {
 // drags, the bar shows the spot at gives for it (the knob's place) and the
 // labels for that spot. A click or a drop calls set with where it landed.
 // at's answers should change in steps, so the bar redraws only then.
-func slider(frac float64, left, right string, at func(x float64) (float64, string, string), set func(x float64)) (menuet.Image, bool) {
+func slider(
+	frac float64,
+	left, right string,
+	at func(x float64) (float64, string, string),
+	set func(x float64),
+) (menuet.Image, bool) {
 	dark := macui.Dark()
 	png, err := macui.Progress(artSize, frac, -1, false, left, right, dark)
 	if err != nil {
@@ -242,7 +253,10 @@ func qualityLine(now *lms.Status, st slim.Status) []menuet.TextRun {
 		if bits > 16 || rate > 48000 {
 			label = "Hi-Res Lossless"
 		}
-		runs = append(runs, menuet.TextRun{Text: label + "   ", Color: menuet.LabelSecondary, FontWeight: menuet.WeightMedium})
+		runs = append(
+			runs,
+			menuet.TextRun{Text: label + "   ", Color: menuet.LabelSecondary, FontWeight: menuet.WeightMedium},
+		)
 	}
 	if detail != "" {
 		runs = append(runs, menuet.TextRun{Text: detail, Color: menuet.LabelTertiary})
@@ -264,15 +278,17 @@ func (u *ui) transport(now *lms.Status) []menuet.MenuItem {
 	default:
 		play = menuet.Regular{Text: "Play", Image: iconPlay, Clicked: u.action("play", remote.Play)}
 	}
-	items := []menuet.MenuItem{
+	var volume []menuet.MenuItem
+	if now != nil {
+		volume = u.volume(now)
+	}
+	items := make([]menuet.MenuItem, 0, 3+len(volume))
+	items = append(items,
 		play,
 		menuet.Regular{Text: "Next", Image: iconNext, Clicked: u.action("next", remote.Next)},
 		menuet.Regular{Text: "Previous", Image: iconPrevious, Clicked: u.action("previous", remote.Previous)},
-	}
-	if now == nil {
-		return items
-	}
-	return append(items, u.volume(now)...)
+	)
+	return append(items, volume...)
 }
 
 // volume is a Mute row and a volume slider. The server reports a muted
@@ -342,10 +358,16 @@ func (u *ui) serverMenu(cfg slim.Config, found []slim.Server) []menuet.MenuItem 
 	st := u.client.Status()
 	var items []menuet.MenuItem
 	if st.Err != "" && !st.Connected {
-		items = append(items, menuet.Regular{Text: truncate(st.Err, 60), FontSize: 12, Color: menuet.LabelSecondary, Static: true},
-			menuet.Separator{})
+		items = append(
+			items,
+			menuet.Regular{Text: truncate(st.Err, 60), FontSize: 12, Color: menuet.LabelSecondary, Static: true},
+			menuet.Separator{},
+		)
 	}
-	items = append(items, menuet.Regular{Text: "Find Automatically", State: cfg.Server == "", Clicked: func() { u.setServer("") }})
+	items = append(
+		items,
+		menuet.Regular{Text: "Find Automatically", State: cfg.Server == "", Clicked: func() { u.setServer("") }},
+	)
 	if len(found) > 0 {
 		items = append(items, menuet.Separator{})
 		for _, s := range found {
@@ -364,7 +386,11 @@ func (u *ui) serverMenu(cfg slim.Config, found []slim.Server) []menuet.MenuItem 
 	if cfg.Server != "" && !hasServer(found, cfg.Server) {
 		other = "Other: " + cfg.Server + "…"
 	}
-	return append(items, menuet.Separator{}, menuet.Regular{Text: other, State: other != "Other…", Clicked: u.askServer})
+	return append(
+		items,
+		menuet.Separator{},
+		menuet.Regular{Text: other, State: other != "Other…", Clicked: u.askServer},
+	)
 }
 
 // action is a menu click that runs a transport action on the controlled
@@ -418,8 +444,10 @@ func (u *ui) controlMenu(target string, devices []brassy.Device, devErr string) 
 	}
 	if devErr != "" {
 		items = append(items, menuet.Separator{},
-			menuet.Regular{Text: "Players unavailable: " + truncate(devErr, 50), FontSize: 12,
-				Color: menuet.LabelSecondary, Static: true})
+			menuet.Regular{
+				Text: "Players unavailable: " + truncate(devErr, 50), FontSize: 12,
+				Color: menuet.LabelSecondary, Static: true,
+			})
 	}
 	return items
 }
