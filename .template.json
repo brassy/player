@@ -1,0 +1,13 @@
+{
+  "template": "claude-repo-template",
+  "version": "v1.7.0",
+  "name": "player",
+  "description": "Slimproto player engine for Brassy, with a macOS menu bar app",
+  "author": "Michał Lipski",
+  "repo": "brassy/player",
+  "branch": "master",
+  "workflows": "tallica/workflows",
+  "overlays": ["go"],
+  "versioning": "semver",
+  "minimal": false
+}
