@@ -13,6 +13,8 @@ get an entry.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 
 - `-version` prints the menu bar app's version, commit and build date, and
@@ -77,5 +79,6 @@ get an entry.
 - Raw PCM at 88.2, 176.4, 192, 352.8 and 384 kHz, as a server sends after
   seeking in a WAV or AIFF file, plays at its real rate.
 
-[Unreleased]: https://github.com/brassy/player/compare/v0.1.0...master
+[Unreleased]: https://github.com/brassy/player/compare/v0.2.0...master
+[0.2.0]: https://github.com/brassy/player/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/brassy/player/releases/tag/v0.1.0
