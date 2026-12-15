@@ -19,6 +19,10 @@ get an entry.
 
 - `-version` prints the menu bar app's version, commit and build date, and
   exits.
+- `THIRD_PARTY_NOTICES.md` lists the licence of each dependency built into the
+  app.
+- `SECURITY.md` says how to report a vulnerability privately.
+- Releases on GitHub carry their notes from this changelog.
 
 ### Security
 
