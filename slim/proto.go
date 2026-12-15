@@ -54,22 +54,25 @@ const deviceID = 12
 // hello builds a HELO body: device ID, revision, MAC, UUID, WLAN channels,
 // bytes received and language (36 bytes), then the capabilities.
 func hello(mac net.HardwareAddr, name string, maxRate int, received uint64) []byte {
-	b := make([]byte, 36)
+	caps := make([]string, 0, 5+len(decode.Codecs))
+	caps = append(caps,
+		"Model=squeezelite",
+		"ModelName="+strings.NewReplacer(",", " ", "=", " ").Replace(name),
+		"AccuratePlayPoints=0",
+		"HasDigitalOut=0",
+		fmt.Sprintf("MaxSampleRate=%d", maxRate),
+	)
+	caps = append(caps, decode.Codecs...)
+	c := strings.Join(caps, ",")
+
+	b := make([]byte, 36, 36+len(c))
 	b[0] = deviceID
 	b[1] = 0
 	copy(b[2:8], mac)
 	// UUID (8..24) stays zero; players are identified by MAC.
 	binary.BigEndian.PutUint16(b[24:26], 0x07ff)
 	binary.BigEndian.PutUint64(b[26:34], received)
-	caps := []string{
-		"Model=squeezelite",
-		"ModelName=" + strings.NewReplacer(",", " ", "=", " ").Replace(name),
-		"AccuratePlayPoints=0",
-		"HasDigitalOut=0",
-		fmt.Sprintf("MaxSampleRate=%d", maxRate),
-	}
-	caps = append(caps, decode.Codecs...)
-	return append(b, strings.Join(caps, ",")...)
+	return append(b, c...)
 }
 
 // stat is a STAT report.
@@ -139,9 +142,11 @@ func parseStrm(d []byte) (*strm, error) {
 
 // pcmRates are the strm sample rate codes; the ones past '9' are the high rates
 // current servers send.
-var pcmRates = map[byte]int{'0': 11025, '1': 22050, '2': 32000, '3': 44100, '4': 48000,
+var pcmRates = map[byte]int{
+	'0': 11025, '1': 22050, '2': 32000, '3': 44100, '4': 48000,
 	'5': 8000, '6': 12000, '7': 16000, '8': 24000, '9': 96000,
-	':': 88200, ';': 176400, '<': 192000, '=': 352800, '>': 384000}
+	':': 88200, ';': 176400, '<': 192000, '=': 352800, '>': 384000,
+}
 
 // pcmParams decodes the strm PCM fields; '?' leaves a field to the stream.
 func pcmParams(size, rate, ch, endian byte) decode.PCMParams {

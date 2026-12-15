@@ -394,6 +394,8 @@ func (c *Client) startStream(s *strm) {
 }
 
 // runStream fetches one stream and decodes it into a new track.
+//
+//nolint:funlen // one stream's life in order: connect, headers, decoder, fill, STM reports
 func (c *Client) runStream(ctx context.Context, st *stream, s *strm, addr netip.AddrPort) error {
 	d := net.Dialer{Timeout: 10 * time.Second}
 	conn, err := d.DialContext(ctx, "tcp4", addr.String())

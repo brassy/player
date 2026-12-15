@@ -1,0 +1,40 @@
+name: CI
+
+# A `v*` tag runs the same checks as master and releases only if they
+# pass. A push that changes only CHANGELOG.md, like the release commit, runs
+# nothing: the tag's run tests that commit once. Tags ignore path filters.
+on:
+  push:
+    branches: ["master"]
+    paths-ignore: ["CHANGELOG.md"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    uses: "tallica/workflows/.github/workflows/go.yml@v1"
+    permissions:
+      contents: write # go.yml's release job asks for it; release: false keeps it off
+    with:
+      # audio, decode and internal/macui need cgo and macOS frameworks.
+      runs-on: macos-latest
+      notices: true
+      release: false
+
+  # No binaries: the release is the tag and its CHANGELOG.md section.
+  release:
+    needs: [go]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}

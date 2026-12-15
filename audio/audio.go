@@ -92,6 +92,7 @@ func Open(f Format, fill FillFunc) (*Output, error) {
 	}
 	o := &Output{Format: f}
 	o.handle = cgo.NewHandle(fill)
+	//nolint:gocritic // dupSubExpr misreads cgo's rewrite of this call
 	if st := C.audioNew(C.double(f.Rate), C.uint32_t(f.Channels), C.uintptr_t(o.handle), &o.q); st != 0 {
 		o.handle.Delete()
 		return nil, fmt.Errorf("audio: AudioQueueNewOutput: OSStatus %d", int32(st))

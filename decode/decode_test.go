@@ -23,8 +23,10 @@ func fixture(t *testing.T, name string, args ...string) []byte {
 		t.Skip("ffmpeg not installed")
 	}
 	path := filepath.Join(t.TempDir(), name)
-	cmd := append([]string{"-v", "error", "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=44100:duration=2",
-		"-ac", "2"}, args...)
+	cmd := append([]string{
+		"-v", "error", "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=44100:duration=2",
+		"-ac", "2",
+	}, args...)
 	cmd = append(cmd, path)
 	if out, err := exec.Command("ffmpeg", cmd...).CombinedOutput(); err != nil {
 		t.Fatalf("ffmpeg: %v\n%s", err, out)
@@ -227,7 +229,8 @@ func appleAAC(t *testing.T) (data []byte, priming, padding, valid int64) {
 	if err := os.WriteFile(in, wav, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if b, err := exec.Command("afconvert", "-f", "m4af", "-d", "aac", "-b", "192000", in, out).CombinedOutput(); err != nil {
+	if b, err := exec.Command("afconvert", "-f", "m4af", "-d", "aac", "-b", "192000", in, out).
+		CombinedOutput(); err != nil {
 		t.Fatalf("afconvert: %v\n%s", err, b)
 	}
 	data, err := os.ReadFile(out)
@@ -332,7 +335,13 @@ func cutFirstChunk(t *testing.T, data []byte) ([]byte, int) {
 		body = append(append(body, data[off+4:off+8]...), payload...)
 		off += size
 	}
-	out := slices.Concat(data[:soff], be.AppendUint32(nil, uint32(8+len(body))), []byte("stbl"), body, data[soff+ssize:])
+	out := slices.Concat(
+		data[:soff],
+		be.AppendUint32(nil, uint32(8+len(body))),
+		[]byte("stbl"),
+		body,
+		data[soff+ssize:],
+	)
 	// Innermost first, so each box still fits in its parent while it is found.
 	for i := len(stbl) - 1; i > 0; i-- {
 		off, size := mp4Box(t, out, stbl[:i]...)
@@ -363,7 +372,9 @@ func TestITunSMPB(t *testing.T) {
 
 // HE-AAC decodes with SBR at the full rate, not the core's half rate.
 func TestHEAAC(t *testing.T) {
-	if out, err := exec.Command("ffmpeg", "-hide_banner", "-encoders").Output(); err != nil || !bytes.Contains(out, []byte("aac_at")) {
+	if out, err := exec.Command("ffmpeg", "-hide_banner", "-encoders").
+		Output(); err != nil ||
+		!bytes.Contains(out, []byte("aac_at")) {
 		t.Skip("ffmpeg has no aac_at encoder")
 	}
 	data := fixture(t, "he.m4a", "-c:a", "aac_at", "-profile:a", "4", "-movflags", "+faststart")
