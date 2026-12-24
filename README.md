@@ -70,7 +70,8 @@ exits. Logs go to stderr, so they show when the binary runs from a terminal. The
 player identifies itself with a random, locally administered MAC address, which
 is created on first run and then kept.
 
-On the brassyd side, enable Slimproto with `brassyd --slimproto`.
+brassyd accepts Slimproto players by default, unless it runs with
+`--no-slimproto` or `slimproto.enabled: false`.
 
 ## Use as a library
 

@@ -24,9 +24,9 @@ the one map of where each kind of fact lives; everywhere else links to the home:
 
 ## Status
 
-Pre-1.0 (v0.1.0), made for brassyd. Go as set in `go.mod`, macOS only: `audio`,
-`decode` and `internal/macui` use cgo for AudioQueue, AudioToolbox and AppKit,
-so CI runs on macOS runners.
+Pre-1.0, made for brassyd. Go as set in `go.mod`, macOS only: `audio`, `decode`
+and `internal/macui` use cgo for AudioQueue, AudioToolbox and AppKit, so CI runs
+on macOS runners.
 
 ## Working on this
 
@@ -141,8 +141,8 @@ Releases follow [docs/RELEASING.md](docs/RELEASING.md).
 - `context.Context` is the first parameter of anything that does I/O or can
   block.
 - `cmd/` only wires things together; logic lives in `internal/`.
-- Packages are named for what they hold (`internal/log`), with no `x` suffix; a
-  library import that clashes gets an alias where it is imported.
+- Packages are named for what they hold (`internal/version`), with no `x`
+  suffix; a library import that clashes gets an alias where it is imported.
 - Golden files live in each package's `testdata/`; regenerate them with the
   test's `-update` flag, never by hand.
 - `make race` when a change touches goroutines, timers or shared state.
