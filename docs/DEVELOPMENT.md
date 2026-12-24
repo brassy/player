@@ -58,8 +58,8 @@ since the packages don't build on Linux.
 ## Testing
 
 `decode` and `slim` tests generate their fixtures with ffmpeg and skip where it
-isn't installed; CI installs none. The M4A tests use macOS's `afconvert`, and
-the HE-AAC test needs an ffmpeg built with the `aac_at` (AudioToolbox) encoder.
+isn't installed; CI installs it. The M4A tests use macOS's `afconvert`, and the
+HE-AAC test needs an ffmpeg built with the `aac_at` (AudioToolbox) encoder.
 
 Before shipping a change to playback or the menu, run the app (`make run`)
 against brassyd and check play, pause, seek, volume, a gapless transition and a

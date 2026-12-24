@@ -23,6 +23,8 @@ jobs:
       # audio, decode and internal/macui need cgo and macOS frameworks.
       runs-on: macos-latest
       notices: true
+      # ffmpeg makes the decoder test fixtures; tests skip without it.
+      setup: brew install ffmpeg
       release: false
 
   # No binaries: the release is the tag and its CHANGELOG.md section.
