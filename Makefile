@@ -11,7 +11,7 @@ DATE     := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS  := -X $(PKG)/internal/version.Version=$(VERSION) \
             -X $(PKG)/internal/version.Commit=$(COMMIT) \
             -X $(PKG)/internal/version.Date=$(DATE)
-PRETTIER := npx --yes prettier@3.10.1
+PRETTIER := npx --yes prettier@3.10.3
 
 # The gate before every commit; CI also runs audit.
 check: vet lint test build
@@ -66,7 +66,7 @@ fmt-check:
 
 # Vulnerabilities the code can reach, from the Go vulnerability database.
 audit:
-	go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+	go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 # THIRD_PARTY_NOTICES.md from the modules the app links, after a licence
 # check; CI runs notices-check, which fails when the file is stale.
