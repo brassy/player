@@ -71,10 +71,10 @@ audit:
 # THIRD_PARTY_NOTICES.md from the modules the app links, after a licence
 # check; CI runs notices-check, which fails when the file is stale.
 notices:
-	@scripts/notices.sh
+	@scripts/notices.sh --cgo
 
 notices-check:
-	@scripts/notices.sh --check
+	@scripts/notices.sh --check --cgo
 
 release-notes:
 	@test -n "$(TAG)" || { echo "usage: make release-notes TAG=vX.Y.Z" >&2; exit 2; }
