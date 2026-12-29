@@ -1,6 +1,6 @@
 {
   "template": "claude-repo-template",
-  "version": "v1.8.0",
+  "version": "v1.9.2",
   "name": "player",
   "description": "Slimproto player engine for Brassy, with a macOS menu bar app",
   "author": "Michał Lipski",
