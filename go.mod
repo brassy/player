@@ -13,9 +13,9 @@ require (
 require (
 	github.com/caseymrm/askm v1.0.0 // indirect
 	github.com/icza/bitio v1.1.0 // indirect
-	github.com/mattn/go-colorable v0.1.14 // indirect
-	github.com/mattn/go-isatty v0.0.20 // indirect
-	github.com/mewkiz/pkg v0.0.0-20250417130911-3f050ff8c56d // indirect
+	github.com/mattn/go-colorable v0.1.16 // indirect
+	github.com/mattn/go-isatty v0.0.24 // indirect
+	github.com/mewkiz/pkg v0.0.0-20261125230257-7bcffafe131e // indirect
 	github.com/mewpkg/term v0.0.0-20241026122259-37a80af23985 // indirect
-	golang.org/x/sys v0.29.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 )
