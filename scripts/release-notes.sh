@@ -3,9 +3,8 @@
 #
 # Usage: scripts/release-notes.sh v1.2.3
 #
-# The release (GoReleaser in CI, or `gh release create` by hand, as
-# docs/RELEASING.md says) publishes this output, so a tag without a CHANGELOG
-# entry fails the release rather than publishing an empty one.
+# CI's release job publishes this output, so a tag without a CHANGELOG entry
+# fails the release rather than publishing an empty one.
 set -eu
 
 tag=${1:-}

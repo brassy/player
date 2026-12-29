@@ -22,7 +22,7 @@ paragraphs.
 ```
 
 - Subject: lowercase, imperative, plain English, no trailing period:
-  `fix(api): stop dropping the last page of results`.
+  `fix(slim): reconnect when the server restarts`.
 - Body: why and what it affects, not how it works. Omit it for trivial commits.
 
 | Type       | Use for                    | CHANGELOG section         |
@@ -38,7 +38,7 @@ paragraphs.
 | `chore`    | Anything else              | none                      |
 | `revert`   | Reverting a commit         | as the reverted change    |
 
-A breaking change adds `!` after the type (`feat(api)!: …`) and a
+A breaking change adds `!` after the type (`feat(player)!: …`) and a
 `BREAKING CHANGE:` footer; its CHANGELOG line is marked **Breaking**. Removals
 go under Removed, security fixes under Security.
 
@@ -71,7 +71,7 @@ table together:
 
 ## Pull requests
 
-- Title: in commit format (`feat(api): …`); CI lints it with the commits.
+- Title: in commit format (`feat(menubar): …`); CI lints it with the commits.
 - Body follows [the PR template](.github/pull_request_template.md): what changed
   for users, how it works, and a test plan whose unchecked boxes say plainly
   what wasn't verified.

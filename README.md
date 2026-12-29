@@ -5,9 +5,9 @@ library, `github.com/brassy/player`: a Slimproto (Squeezebox protocol) player
 that decodes and plays bit-perfect on macOS, and works like any squeezelite
 player: the server finds it, streams to it and drives it. It also ships Brassy
 Menubar, a macOS menu bar app built on it with
-[menuet](https://github.com/caseymrm/menuet) v2.20.0. The app is made for the
-Brassy server (`brassyd`, also packaged as Brassy.app), shows what plays and
-sends the transport buttons back to the server's queue.
+[menuet](https://github.com/caseymrm/menuet). The app is made for the Brassy
+server (`brassyd`, also packaged as Brassy.app), shows what plays and sends the
+transport buttons back to the server's queue.
 
 ## Features
 
@@ -18,9 +18,9 @@ sends the transport buttons back to the server's queue.
   HE-AAC included) and ALAC, decoded with AudioToolbox. All play bit-perfect at
   the source sample rate through an AudioQueue. The encoder delay in M4A files
   is trimmed, so AAC plays gaplessly too.
-- **Gapless:** each stream decodes into its own 20-second buffer. `STMd` asks
-  the server for the next track, which then follows without a gap. If the sample
-  rate changes, the output reopens.
+- **Gapless:** one track follows the next without a gap, unless the sample rate
+  changes and the output has to reopen
+  ([how it works](docs/ARCHITECTURE.md#key-flows)).
 - **Volume:** applies the server's `audg` gain, and each track's ReplayGain from
   `strm s` on top of it. Unity gain leaves the samples untouched.
 - **Reconnects:** playback continues from the buffers while the control
@@ -98,7 +98,6 @@ uses sit under it: `slim`, `decode` and `audio`, such as
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Design, components, key flows    |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)   | Dev setup, make targets, testing |
 | [docs/RELEASING.md](docs/RELEASING.md)       | How a release is cut             |
-| [docs/runbooks/](docs/runbooks/)             | Symptoms, causes and fixes       |
 
 ## Changelog
 

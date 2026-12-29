@@ -35,7 +35,8 @@ version, not after every fix.
    ```
    For the first release, `[X.Y.Z]` points at
    `https://github.com/brassy/player/releases/tag/vX.Y.Z`.
-5. Check the notes: `make release-notes TAG=vX.Y.Z`.
+5. Check the notes: `make release-notes TAG=vX.Y.Z`. It pins relative links to
+   the tag and, from the second release on, adds a compare link.
 6. Commit only CHANGELOG.md: `chore(release): vX.Y.Z`.
 7. Tag: `git tag -a vX.Y.Z -m "vX.Y.Z"`.
 8. **Stop and ask** before pushing: `git push && git push origin vX.Y.Z`.
